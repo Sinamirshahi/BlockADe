@@ -316,8 +316,11 @@ name = "blockade-wasm"
 version = "0.1.0"
 dependencies = [
  "adblock",
+ "blockade-dnr",
+ "blockade-filters",
  "serde",
  "serde-wasm-bindgen",
+ "serde_json",
  "wasm-bindgen",
 ]
 
