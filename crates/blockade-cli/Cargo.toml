@@ -1,0 +1,17 @@
+[package]
+name = "blockade-cli"
+description = "Compiles filter lists into the extension's static rulesets"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "blockade-cli"
+path = "src/main.rs"
+
+[dependencies]
+blockade-filters = { path = "../blockade-filters" }
+blockade-dnr = { path = "../blockade-dnr" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

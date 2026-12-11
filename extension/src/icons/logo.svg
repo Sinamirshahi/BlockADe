@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="The BlockADe">
+  <title>The BlockADe: an AD behind a road barrier</title>
+  <defs>
+    <linearGradient id="sign" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffdb52"/>
+      <stop offset="1" stop-color="#fdb813"/>
+    </linearGradient>
+    <clipPath id="plank">
+      <rect x="6.5" y="64.5" width="115" height="18" rx="2.5"/>
+    </clipPath>
+  </defs>
+  <!-- A road sign -->
+  <rect width="128" height="128" rx="28" fill="url(#sign)"/>
+  <!-- AD: the A is the A-frame that carries the barrier -->
+  <g class="letters" fill="none" stroke="#1b2130" stroke-width="13" stroke-linecap="round" stroke-linejoin="round">
+    <path class="a" d="M17 106L40 23L63 106"/>
+    <path class="d" d="M80 23V106H84C105 106 112 86 112 64.5C112 43 105 23 84 23Z"/>
+  </g>
+  <!-- The barrier: the crossbar of the A, and it bars the D -->
+  <g class="barrier" transform="rotate(-8 64 73.5)">
+    <rect class="plank-edge" x="3" y="61" width="122" height="25" rx="5.5" fill="#1b2130"/>
+    <g class="plank" clip-path="url(#plank)">
+      <rect x="6.5" y="64.5" width="115" height="18" fill="#e8372c"/>
+      <path class="stripes" fill="#ffffff" d="M14 82.5l13-18h12l-13 18zM38 82.5l13-18h12l-13 18zM62 82.5l13-18h12l-13 18zM86 82.5l13-18h12l-13 18zM110 82.5l13-18h12l-13 18z"/>
+    </g>
+  </g>
+</svg>
