@@ -432,5 +432,6 @@ addEventListener('pagehide', () => {
   if (current && running(current)) void chrome.storage.local.remove(KEY);
 });
 
+document.title = `The BlockADe: ${t('docTitle')}`;
 const root = document.getElementById('app');
 if (root) render(<Doctor />, root);
