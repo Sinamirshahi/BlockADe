@@ -14,6 +14,7 @@ import { getSchedules, nextBoundary, SCHEDULE_ALARM, type Schedules } from '../s
 import { PAUSED_KEY, pausedRules } from './pause.ts';
 import { applyPopupRules } from './popups.ts';
 import { applyUrlSkipRules, PASS_KEY, passRules } from './urlskip.ts';
+import { applyAppAlarm, releaseHosts } from './appUpdate.ts';
 import type { Sources } from './ruleSources.ts';
 import { privacyRules } from './privacy.ts';
 import { loadContentIndex } from '../shared/content.ts';
@@ -201,7 +202,7 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
     await writeSubscriptionStatus(subStatus, subs.filter((u) => refill.left.includes(`sub-${u.slot}`)).map((u) => u.url));
 
     await replaceOwner(DYNAMIC.USER_FILTERS, userUnit.dnr);
-    await replaceOwner(SYSTEM_RULES.LIST_FETCH, listFetchRules(catalog, chrome.runtime.id, (await getSubscriptions()).map((x) => x.url)));
+    await replaceOwner(SYSTEM_RULES.LIST_FETCH, listFetchRules(catalog, chrome.runtime.id, (await getSubscriptions()).map((x) => x.url), await releaseHosts()));
     await applyBundledRules(bundled, replaceOwner);
     await replaceOwner(
       DYNAMIC.SUBSCRIPTIONS,
@@ -244,6 +245,8 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
     await applyScheduleAlarm(schedules);
 
     await applyListAlarm(settings, catalog, enabledNow);
+    // Updates of the extension itself (section 24).
+    await applyAppAlarm();
   } catch (err) {
     error = String((err as Error)?.message ?? err);
   }

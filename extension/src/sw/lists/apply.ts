@@ -19,9 +19,9 @@ const dnr = () => chrome.declarativeNetRequest;
 
 export const ALARM = 'hz-lists';
 
-/** The extension's own list downloads get through whatever the filters say (section 21.2). */
-export function listFetchRules(catalog: Catalog, extensionId: string, subscriptionUrls: string[] = []): Rule[] {
-  const hosts = [...new Set([...listHosts(catalog), ...subscriptionUrls.flatMap((u) => {
+/** The extension's own list downloads, and its question for new versions (section 24), get through whatever the filters say (section 21.2). */
+export function listFetchRules(catalog: Catalog, extensionId: string, subscriptionUrls: string[] = [], otherHosts: string[] = []): Rule[] {
+  const hosts = [...new Set([...listHosts(catalog), ...otherHosts, ...subscriptionUrls.flatMap((u) => {
     try {
       return [new URL(u).hostname];
     } catch {

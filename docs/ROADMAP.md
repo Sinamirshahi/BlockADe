@@ -22,6 +22,7 @@ A milestone is done when: its acceptance criteria pass, `cargo test` and the Typ
 | M8 | Profiles, schedules, privacy switches, config as text, packaging | F6, F7, release candidate |
 | M9 | Popup filters | Tabs that a `$popup` filter names are closed |
 | M10 | More filter types | Redirect rules, entities, tracking links opened at their destination |
+| M11 | Updates and releases | New versions announced and loaded, an updater script, tests and releases on GitHub |
 
 ## Build order
 
@@ -38,6 +39,7 @@ Changed on 2026-12-11 at the owner's request: the user's own filters and the rig
 8. **M5**, **M6**, **M7**, **M8**.
 9. **M9** Popup filters (2026-12-27): the largest group of filters the compiler dropped.
 10. **M10** More filter types (2026-12-27): the next three groups.
+11. **M11** Updates and releases (2026-12-27).
 
 Why this order: against uBlock Origin Lite, AdGuard and Brave (DESIGN.md section 1, "Compared with other blockers"), the gaps a user meets first are making their own rules, lists that go stale, cookie notices and non-English ads. Steps 0 to 5 close them. The features nobody else has (firewall, logger, Doctor) follow.
 
@@ -396,3 +398,17 @@ Acceptance:
 - A blocked service shows the warning page, which names the destination and can go there.
 - Exceptions, trusted sites, the user's own filters and the switch in the Privacy tab work; other sites gain nothing from the extension's pages.
 - With the extension allowed in private windows, links stay as they are and the Privacy tab says so.
+
+## M11. Updates and releases
+
+**Status: done, 2026-12-27.** Tests: `extension/test/e2e/m11/update.spec.ts` (3), `extension/test/unit/release.test.ts`, `extension/test/unit/updater.test.ts`. The updater was also run against the real release 0.1.0. The browser facts are from `node scripts/m11/reload-probe.mjs` (VERIFIED.md, "Updates").
+
+Scope: DESIGN.md section 24.
+
+Acceptance:
+
+- A newer release is announced in the popup, the dashboard and the About tab, after at most one request a day; "Not now", "Check now", an unchanged answer, a failure and the switch behave as described. No request while it is switched off.
+- The question gets through the user's own filters; a web page's request to the same host does not.
+- An extension whose folder got a new build reloads itself and comes back with its settings, rules and content scripts, also when the files were replaced while the browser was closed. It does not reload for an incomplete copy, nor while one of its pages is open or a tab is paused.
+- The updater replaces a folder's files, keeps the browser's own, fills an empty folder, and changes nothing when the checksum, the version, a file name or the folder is wrong.
+- A push runs every test on GitHub; a tag publishes a release whose archive passed them.

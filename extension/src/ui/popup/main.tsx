@@ -10,6 +10,7 @@ import { openLogger } from '../openLogger.ts';
 import { openDoctor } from '../openDoctor.ts';
 import { PAUSED_KEY } from '../../sw/pause.ts';
 import { HelpDot, Tip } from '../components/tip.tsx';
+import { AppUpdateNotice } from '../components/appUpdate.tsx';
 import { IconEye, IconList, IconPause, IconPlay, IconPower, IconPulse, IconSliders, IconTarget, IconZap } from '../components/icons.tsx';
 import { entryForMode, MODES, modeOf, switchesFor, type Mode } from '../../shared/modes.ts';
 
@@ -178,6 +179,8 @@ function Popup() {
           </Tip>
         </nav>
       </header>
+
+      <AppUpdateNotice cls="card" />
 
       {!site ? (
         <section class="card">

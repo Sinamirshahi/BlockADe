@@ -11,12 +11,14 @@
 // extension (found in M2).
 //
 // Each folder keeps its path across runs, so the extension keeps its id and
-// settings: after `npm run package`, press "Reload" on the extension's card.
+// settings. A running BlockADe (0.2.0 or newer) loads the new files within
+// half an hour; press "Reload" on the extension's card to have them at once.
 
-import { cp, mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { replaceFiles } from './updater.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const DIST = path.join(ROOT, 'dist');
@@ -38,15 +40,17 @@ if (!manifest.declarative_net_request?.rule_resources?.length) {
   process.exit(1);
 }
 
+const files = [];
+for (const e of await readdir(DIST, { recursive: true, withFileTypes: true })) {
+  if (!e.isFile()) continue;
+  const full = path.join(e.parentPath, e.name);
+  const rel = path.relative(DIST, full).split(path.sep).join('/');
+  if (!rel.startsWith('_metadata/')) files.push([rel, await readFile(full)]);
+}
 const out = path.resolve(values.out);
 for (const browser of values.browsers.split(',').map((b) => b.trim()).filter(Boolean)) {
   const dir = path.join(out, browser);
-  await mkdir(dir, { recursive: true });
-  // Replace our files; leave the browser's _metadata/ (it re-indexes changed rulesets).
-  for (const entry of await readdir(dir)) {
-    if (entry === '_metadata') continue;
-    await rm(path.join(dir, entry), { recursive: true, force: true, maxRetries: 3 });
-  }
-  await cp(DIST, dir, { recursive: true, filter: (src) => !src.includes(`${path.sep}_metadata`) });
-  console.log(`package: ${manifest.name} ${manifest.version} -> ${dir}`);
+  // Replaces our files, manifest.json last; leaves the browser's _metadata/ (it re-indexes changed rulesets).
+  await replaceFiles(dir, files, { exact: true });
+  console.log(`package: ${manifest.name} ${manifest.version_name ?? manifest.version} -> ${dir}`);
 }

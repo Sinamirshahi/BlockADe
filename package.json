@@ -16,13 +16,15 @@
     "build-rulesets": "node scripts/build-rulesets.mjs",
     "package": "node scripts/build-wasm.mjs && node extension/build.mjs && node scripts/package.mjs",
     "vendor-ubo": "node scripts/vendor-ubo.mjs",
+    "update": "git pull --ff-only && npm install && npm run update-lists",
     "update-lists": "npm run fetch-lists && npm run build-rulesets && npm run package",
     "typecheck": "tsc -p extension/tsconfig.json && tsc -p extension/test/tsconfig.json",
     "test:rust": "cargo test --workspace --release",
     "test:unit": "vitest run --passWithNoTests",
     "test:e2e": "npm run build:test && playwright test",
     "test": "npm run typecheck && npm run test:unit && npm run test:rust",
-    "release": "node scripts/release.mjs"
+    "release": "node scripts/release.mjs",
+    "version": "node scripts/set-version.mjs && git add extension/manifest.json"
   },
   "dependencies": {
     "preact": "^11.3.0",

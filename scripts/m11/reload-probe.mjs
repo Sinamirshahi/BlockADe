@@ -1,12 +1,13 @@
 // Platform probe for self-updating (DESIGN.md section 24): what happens to an
 // unpacked extension when its files are replaced on disk and it reloads itself,
-// and when the user allows it in private windows (which reloads it too).
+// when the user allows it in private windows (which reloads it too), and when
+// the files are replaced while the browser is closed.
 //
 // Loads a throwaway extension into Playwright's Chromium with DevTools
 // `Extensions.loadUnpacked`: an extension loaded by `--load-extension` does not
 // come back after a reload. Results are recorded in docs/VERIFIED.md, "Updates".
 //
-//   node scripts/m10/reload-probe.mjs            (HZ_HEADED=1 to watch)
+//   node scripts/m11/reload-probe.mjs            (HZ_HEADED=1 to watch)
 
 import { chromium } from '@playwright/test';
 import http from 'node:http';
@@ -35,7 +36,7 @@ chrome.alarms.onAlarm.addListener((a) => queue('alarm ' + a.name));
 self.addEventListener('install', () => queue('sw install'));
 self.addEventListener('activate', () => queue('sw activate'));
 `;
-const page = `<!doctype html><title>own page</title>`;
+const page = (n) => `<!doctype html><title>page of build ${n}</title>`;
 
 const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': 'text/html', 'access-control-allow-origin': '*' });
@@ -50,16 +51,18 @@ const profile = await mkdtemp(path.join(os.tmpdir(), 'hz-reload-profile-'));
 const put = async (n) => {
   await writeFile(path.join(ext, 'rules.json'), JSON.stringify(rules(n)));
   await writeFile(path.join(ext, 'sw.js'), sw(n));
-  await writeFile(path.join(ext, 'page.html'), page);
+  await writeFile(path.join(ext, 'page.html'), page(n));
   await writeFile(path.join(ext, 'manifest.json'), JSON.stringify(manifest(n)));
 };
 await put(1);
-const ctx = await chromium.launchPersistentContext(profile, {
-  channel: 'chromium',
-  headless: process.env.HZ_HEADED !== '1',
-  ignoreDefaultArgs: ['--disable-extensions'],
-  args: ['--enable-unsafe-extension-debugging'],
-});
+const launch = () =>
+  chromium.launchPersistentContext(profile, {
+    channel: 'chromium',
+    headless: process.env.HZ_HEADED !== '1',
+    ignoreDefaultArgs: ['--disable-extensions'],
+    args: ['--enable-unsafe-extension-debugging'],
+  });
+let ctx = await launch();
 try {
   // As a user who loads an unpacked extension: with "Developer mode" on. With it off, a reload leaves the extension disabled.
   const settings = await ctx.newPage();
@@ -84,14 +87,16 @@ try {
       const get = (p) => fetch(u + p).then(() => 'open', () => 'blocked');
       return {
         version: chrome.runtime.getManifest().version_name,
+        installType: (await chrome.management.getSelf()).installType,
         onDisk: (await (await fetch(chrome.runtime.getURL('manifest.json'), { cache: 'no-store' })).json()).version_name,
         dynamicRules: (await chrome.declarativeNetRequest.getDynamicRules()).length,
         sessionRules: (await chrome.declarativeNetRequest.getSessionRules()).length,
         sessionStorage: (await chrome.storage.session.get('x')).x ?? null,
         alarms: (await chrome.alarms.getAll()).map((a) => a.name),
         contentScripts: (await chrome.scripting.getRegisteredContentScripts()).length,
-        static: { 1: await get('/blocked-by-1'), 2: await get('/blocked-by-2') },
-        log: (await chrome.storage.local.get('log')).log,
+        static: { 1: await get('/blocked-by-1'), 2: await get('/blocked-by-2'), 3: await get('/blocked-by-3') },
+        page: document.title,
+        log: (await chrome.storage.local.get('log')).log.slice(-4),
       };
     }, base);
   await ask(async () => {
@@ -119,6 +124,17 @@ try {
   await settings.evaluate((x) => chrome.developerPrivate.updateExtensionConfiguration({ extensionId: x, incognitoAccess: true }), id);
   await wait(1500);
   console.log('after "Allow in Incognito"', JSON.stringify(await state().catch((e) => String(e).split('\n')[0]), null, 1));
+
+  await ctx.close();
+  await put(3);
+  ctx = await launch();
+  for (const s of [1, 15]) {
+    await wait(s * 1000);
+    console.log(`files replaced while the browser was closed, ${s} s later`, JSON.stringify(await state().catch((e) => String(e).split('\n')[0]), null, 1));
+  }
+  await ask(() => chrome.runtime.reload()).catch(() => undefined);
+  await wait(1500);
+  console.log('after chrome.runtime.reload()', JSON.stringify(await state().catch((e) => String(e).split('\n')[0]), null, 1));
 } finally {
   await ctx.close();
   server.close();

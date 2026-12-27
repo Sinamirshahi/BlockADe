@@ -6,6 +6,9 @@
 //   npm run release                 distributable: without lists that may not be passed on (Peter Lowe's)
 //   npm run release -- --personal   with every list, for your own use only (…-personal.zip)
 //
+// Also makes release/blockade-update.mjs, the updater script as one file
+// (DESIGN.md section 24).
+//
 // The rulesets and the build go to release/.work/, so the personal build in
 // rulesets/ and dist/ is left alone. Needs lists/cache/ (npm run fetch-lists).
 
@@ -14,6 +17,7 @@ import { createHash } from 'node:crypto';
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import * as esbuild from 'esbuild';
 import { zip } from './zip.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -50,3 +54,16 @@ const sha = createHash('sha256').update(archive).digest('hex');
 await writeFile(`${out}.sha256`, `${sha}  ${name}\n`);
 console.log(`release: ${path.relative(ROOT, out)} (${files.length} files, ${(archive.length / 1024 / 1024).toFixed(1)} MiB, ${index.rulesets.length} rulesets${values.personal ? ', personal' : ', distributable'})`);
 console.log(`release: sha256 ${sha}`);
+
+await esbuild.build({
+  entryPoints: [path.join(ROOT, 'scripts', 'blockade-update.mjs')],
+  outfile: path.join(ROOT, 'release', 'blockade-update.mjs'),
+  bundle: true,
+  platform: 'node',
+  target: 'node20',
+  format: 'esm',
+  charset: 'utf8',
+  banner: { js: `// The BlockADe ${manifest.version}, GPL-3.0-or-later. Source: https://github.com/Sinamirshahi/BlockADe` },
+  logLevel: 'warning',
+});
+console.log('release: release/blockade-update.mjs');

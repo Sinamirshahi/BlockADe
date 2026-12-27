@@ -86,6 +86,10 @@ form.add {
   margin: 0;
 }
 
+.banner.app-update {
+  border: 1px solid var(--line);
+}
+
 .banner.blockade {
   border: 1px solid var(--blockade);
   background: var(--blockade-bg);
@@ -239,4 +243,12 @@ form.add {
 .settings-rows {
   display: grid;
   gap: 6px;
+}
+
+/* Privacy tab: a checkbox with its explanation beside it */
+.switch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 14px 0;
 }

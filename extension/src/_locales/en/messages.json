@@ -1543,5 +1543,56 @@
   },
   "urlskipPrivate": {
     "message": "Not active now, because The BlockADe is allowed in private windows: the browser would show an error there instead of the page. To use this, turn that permission off on the extension's browser page."
+  },
+  "appTitle": {
+    "message": "New versions of The BlockADe"
+  },
+  "appReplaced": {
+    "message": "The BlockADe $1 is in the extension's folder, ready to load."
+  },
+  "appReplacedBuild": {
+    "message": "A new build of The BlockADe is in the extension's folder, ready to load."
+  },
+  "appLoad": {
+    "message": "Load it now"
+  },
+  "appLoadHelp": {
+    "message": "The BlockADe's own pages close; web pages stay open."
+  },
+  "appNewer": {
+    "message": "The BlockADe $1 is out. You have $2."
+  },
+  "appNotes": {
+    "message": "What is new"
+  },
+  "appDownload": {
+    "message": "Download"
+  },
+  "appHide": {
+    "message": "Not now"
+  },
+  "appHowFolder": {
+    "message": "Unzip it over the extension's folder, or let the updater script do that (see the README). The BlockADe then loads the new version by itself."
+  },
+  "appHowSource": {
+    "message": "This copy was built from the source code. Run \"npm run update\" in the project folder. The BlockADe then loads the new version by itself."
+  },
+  "appNewest": {
+    "message": "You have the newest version."
+  },
+  "appUnknown": {
+    "message": "Not checked yet."
+  },
+  "appCheck": {
+    "message": "Check now"
+  },
+  "appCheckFailed": {
+    "message": "The check failed: $1"
+  },
+  "appSetting": {
+    "message": "Look for new versions once a day"
+  },
+  "appSettingHelp": {
+    "message": "The BlockADe asks GitHub, where it is published, for the newest version. The request carries no cookies and says nothing about you or your browsing. Downloading stays up to you."
   }
 }

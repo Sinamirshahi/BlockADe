@@ -71,7 +71,10 @@ Environment variables are shown in bash syntax (PowerShell: `$env:NAME='value'; 
 | Fresh lists, rebuilt release folders, in one go | `npm run update-lists` |
 | Production build → `dist/` (builds the WASM module first) | `npm run build` |
 | Load-ready folders, one per browser → `release/chrome`, `release/edge`, `release/brave` | `npm run package` |
-| Release archive with the distributable lists → `release/blockade-<version>.zip` (leaves `rulesets/` and `dist/` alone) | `npm run release` (`-- --personal` for every list) |
+| Release archive with the distributable lists → `release/blockade-<version>.zip`, and the updater script → `release/blockade-update.mjs` (leaves `rulesets/` and `dist/` alone) | `npm run release` (`-- --personal` for every list) |
+| Publish a release: describe it in `CHANGELOG.md`, commit, then make the tag; pushing it runs `.github/workflows/release.yml` | `npm version <x.y.z> -m "Version %s"`, `git push --follow-tags` |
+| Update a source checkout: pull, fresh lists, rebuilt release folders | `npm run update` |
+| Update folders to the newest release | `node scripts/blockade-update.mjs <folder> …` (`--check` only says what it would do) |
 | Load the release archive in every installed browser and check it blocks | `node scripts/m8/check-release.mjs` (`HZ_BROWSER=<path>` adds a browser) |
 | Run e2e tests in another Chromium build (e.g. Chrome for Testing 145) | `HZ_BROWSER=<path> npx playwright test smoke m2 --project=e2e` |
 | Test build with probes → `dist-test/` | `npm run build:test` |
@@ -92,6 +95,7 @@ Environment variables are shown in bash syntax (PowerShell: `$env:NAME='value'; 
 | Browser facts behind popup filters (results in `docs/VERIFIED.md`, "Popup filters") | `node scripts/m9/popup-probe.mjs` |
 | How fast a listed popup is closed, and whether its request got out | `node scripts/m9/popup-timing.mjs dist` |
 | Browser facts behind link skipping (results in `docs/VERIFIED.md`, "Link skipping") | `node scripts/m10/skip-probe.mjs` |
+| Browser facts behind updates of the extension (results in `docs/VERIFIED.md`, "Updates") | `node scripts/m11/reload-probe.mjs` |
 | Real tracking links: where they end and whether the service is asked | `node scripts/m10/check-links.mjs dist-test` |
 | Re-import the regional and annoyance lists from uBO's catalog at the vendored commit (reads each list's licence) | `node scripts/import-ubo-catalog.mjs` |
 
@@ -137,6 +141,8 @@ After M9 (2026-12-27): type check, 140 unit tests and the Rust tests pass; end t
 
 After M10 (2026-12-27): type check, 162 unit tests and the Rust tests pass; end to end 151 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`, 3.9 minutes), then the 2 timing tests alone.
 
+After M11 (2026-12-27): type check, 173 unit tests and the Rust tests pass with the lists of that day; end to end 154 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`, 3.9 minutes), then the 2 timing tests alone.
+
 The move to Linux:
 - The vendored uBO files arrived with Windows line endings (CRLF), from a Windows git checkout. They were re-vendored at the same commit (`npm run vendor-ubo -- --commit 81f8231aa46a9147121b190c364fb644831f1c19`). The content is unchanged and no file has CRLF line endings now.
 - The cross-browser check on Linux matches Windows (`docs/VERIFIED.md`, "Linux re-check").
@@ -161,10 +167,11 @@ Next, in the build order of `docs/ROADMAP.md` (changed 2026-12-11 at the owner's
 12. ~~**M9, Popup filters**~~ done 2026-12-27: tabs that a `$popup` filter names are closed (DESIGN.md section 22).
 
 13. ~~**M10, More filter types**~~ done 2026-12-27: `redirect-rule`, entities (`example.*`) and tracking links (`urlskip`; DESIGN.md sections 5 and 23).
+14. ~~**M11, Updates and releases**~~ done 2026-12-27: new versions announced (GitHub releases) and loaded by themselves, the updater script, tests and releases on GitHub Actions (DESIGN.md section 24).
 
 Every milestone of the roadmap is built. What could come next is in `docs/ROADMAP.md`, "Candidates".
 
 Open with the owner:
 - **GitHub:** github.com/Sinamirshahi/BlockADe (the owner's personal account, not FH-Prevail; public; made private and public again on 2026-12-11 at the owner's request). Commits are authored `Sina <69137750+Sinamirshahi@users.noreply.github.com>`, with no co-author lines (the owner's decision). Ask before pushing.
-- **Releases:** `npm run release`, then attach `release/blockade-<version>.zip` and its `.sha256` to a GitHub Release. A store listing (Chrome Web Store, Edge Add-ons) is not set up.
-- **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. Rebuild and press Reload on the extension card to update.
+- **Releases:** made by GitHub Actions from a tag `v<version>` (Commands, above; DESIGN.md 24.6). Every push to `main` runs all tests there. A store listing (Chrome Web Store, Edge Add-ons) is not set up.
+- **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. After a rebuild the extension loads the new files by itself (within half an hour, or at the next browser start; Reload on its card does it at once). The owner's folders hold personal builds, which the updater script leaves alone.

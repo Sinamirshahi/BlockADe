@@ -552,6 +552,23 @@ For DESIGN.md section 23. **Probe:** `node scripts/m10/skip-probe.mjs` loads a t
 - **Live** (`node scripts/m10/check-links.mjs dist-test`, 2026-12-27): links by YouTube, Google, DuckDuckGo, Bing (base64), Outlook Safe Links and a mail service ended on the destination after 112 to 141 ms, and none of the services was asked. A link through a blocked service showed the warning page. As a control, a YouTube address that is no tracking link was asked for as usual.
 - **A measurement that was wrong at first:** Playwright reports the browser's internal redirect as a response of the service. Only responses with a server address count.
 
+## Updates (2026-12-27)
+
+For DESIGN.md section 24. **Probe:** `node scripts/m11/reload-probe.mjs` loads a throwaway extension into Playwright's Chromium 159 as "Load unpacked" does (DevTools `Extensions.loadUnpacked`, "Developer mode" on) and replaces its files.
+
+| # | Question | Observed |
+|---|----------|----------|
+| 1 | Does an extension see that its files were replaced? | Yes: `fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })` returns the file on disk, `chrome.runtime.getManifest()` the running one. |
+| 2 | What does `chrome.runtime.reload()` do? | The new worker and the new static rules are in force in under 1.7 s. `onInstalled` fires with reason `update`. |
+| 3 | What is kept? | Dynamic rules, session rules, `storage.local`, open web pages. |
+| 4 | What is lost? | `storage.session`, alarms, registered content scripts, the extension's own pages. |
+| 5 | Files replaced while the browser is closed | **The browser starts with the new manifest and the new pages, but with the old worker and the old static rules**, also when the version number changed, and is still so 16 s later. `onStartup` fires, `onInstalled` does not. After `chrome.runtime.reload()` everything is new. |
+| 6 | "Developer mode" off | After the reload the extension is disabled (`unsupportedDeveloperExtension`). |
+| 7 | "Allow in Incognito" | Switching it reloads the extension; `onInstalled` fires with reason `update`. |
+| 8 | `chrome.management.getSelf()` | Works without the `management` permission; `installType` is `development`. |
+
+An extension loaded with `--load-extension` does not come back after a reload, so the test loads its copy over DevTools.
+
 ## Testing notes for later milestones
 
 - URLs in the e2e suite carry a port (`http://ads.test:PORT/…`), so `||ads.test/path` never matches. Use `requestDomains` (or `||ads.test^`) plus a separate path filter.

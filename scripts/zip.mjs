@@ -1,19 +1,22 @@
 // A minimal ZIP writer and reader (deflate, no encryption, no ZIP64): enough
 // for a release archive of the extension and for checking it, without a
-// dependency. Entries are written in sorted order with a fixed date, so the
-// same files make the same archive.
+// dependency. Entries are written in sorted order (manifest.json last) with a
+// fixed date, so the same files make the same archive.
 
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 const DOS_DATE = ((2026 - 1980) << 9) | (1 << 5) | 1; // 2026-01-01, a fixed stamp
 const DOS_TIME = 0;
 
+/** Unpacked last: a running extension takes it as the sign that a build is complete (DESIGN.md section 24). */
+const LAST = 'manifest.json';
+
 /** files: [path inside the zip (forward slashes), contents]. */
 export function zip(files) {
   const locals = [];
   const centrals = [];
   let offset = 0;
-  for (const [name, data] of [...files].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) {
+  for (const [name, data] of [...files].sort(([a], [b]) => Number(a === LAST) - Number(b === LAST) || (a < b ? -1 : a > b ? 1 : 0))) {
     const nameBuf = Buffer.from(name, 'utf8');
     const crc = crc32(data);
     const deflated = deflateRawSync(data, { level: 9 });
@@ -60,13 +63,17 @@ export function zip(files) {
   return Buffer.concat([...locals, ...centrals, end]);
 }
 
-/** Reads an archive written by zip() (or any plain deflate/store zip): [name, contents][]. */
-export function unzip(buf) {
+/**
+ * Reads an archive written by zip() (or any plain deflate/store zip): [name, contents][].
+ * Refuses one whose contents are larger than `maxBytes` in all.
+ */
+export function unzip(buf, maxBytes = Infinity) {
   const endAt = buf.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (endAt < 0) throw new Error('unzip: no end of central directory');
   const count = buf.readUInt16LE(endAt + 10);
   let p = buf.readUInt32LE(endAt + 16);
   const out = [];
+  let total = 0;
   for (let i = 0; i < count; i++) {
     if (buf.readUInt32LE(p) !== 0x02014b50) throw new Error('unzip: bad central directory');
     const method = buf.readUInt16LE(p + 10);
@@ -80,8 +87,10 @@ export function unzip(buf) {
     const lNameLen = buf.readUInt16LE(local + 26);
     const lExtraLen = buf.readUInt16LE(local + 28);
     const body = buf.subarray(local + 30 + lNameLen + lExtraLen, local + 30 + lNameLen + lExtraLen + size);
-    const data = method === 0 ? Buffer.from(body) : method === 8 ? inflateRawSync(body) : undefined;
+    if (buf.readUInt32LE(p + 24) > maxBytes - total) throw new Error('unzip: the contents are too large');
+    const data = method === 0 ? Buffer.from(body) : method === 8 ? inflateRawSync(body, { maxOutputLength: Math.max(1, buf.readUInt32LE(p + 24)) }) : undefined;
     if (!data) throw new Error(`unzip: ${name}: method ${method}`);
+    total += data.length;
     if (crc32(data) !== crc) throw new Error(`unzip: ${name}: CRC mismatch`);
     out.push([name, data]);
     p += 46 + nameLen + extraLen + commentLen;

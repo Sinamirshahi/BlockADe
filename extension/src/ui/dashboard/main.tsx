@@ -9,6 +9,8 @@ import { DEFAULT_MODES, defaultMode, modeOf, switchesFor } from '../../shared/mo
 import { desiredRulesets } from '../../sw/desired.ts';
 import { num, t } from '../i18n.ts';
 import { useSettings } from '../useSettings.ts';
+import { buildName } from '../../shared/appUpdate.ts';
+import { AppUpdateNotice, AppUpdates } from '../components/appUpdate.tsx';
 import { MyFilters } from './filters.tsx';
 import { FirewallTab } from './firewall.tsx';
 import { ToolsTab } from './tools.tsx';
@@ -246,14 +248,14 @@ function SitesTab({ version }: { version: number }) {
   );
 }
 
-function About({ index }: { index: RulesetIndex }) {
-  const { version } = chrome.runtime.getManifest();
+function About({ index, version }: { index: RulesetIndex; version: number }) {
   const lists = index.rulesets.flatMap((r) => r.lists ?? []);
   return (
     <section>
-      <p>{t('aboutVersion', version)}</p>
+      <p>{t('aboutVersion', buildName())}</p>
       <p>{t('aboutLicence')}</p>
       {index.generatedAt && <p class="muted">{t('aboutBuilt', new Date(index.generatedAt).toLocaleString())}</p>}
+      <AppUpdates version={version} />
       <h2>{t('aboutLists')}</h2>
       <ul>
         {lists.map((l) => (
@@ -341,6 +343,7 @@ function Dashboard() {
         {t('dashTitle')}
       </h1>
       <BlockadeBanner version={version} />
+      {tab !== 'about' && <AppUpdateNotice cls="banner" />}
       <nav role="tablist">
         {tabs.map(([id, label]) => (
           <button type="button" role="tab" key={id} aria-selected={tab === id} onClick={() => setTab(id)}>
@@ -357,7 +360,7 @@ function Dashboard() {
       {tab === 'profiles' && <ProfilesTab version={version} />}
       {tab === 'tools' && <ToolsTab version={version} />}
       {tab === 'backup' && <BackupTab />}
-      {tab === 'about' && <About index={index} />}
+      {tab === 'about' && <About index={index} version={version} />}
     </div>
   );
 }

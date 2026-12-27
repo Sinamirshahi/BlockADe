@@ -1,6 +1,6 @@
 # The BlockADe: design
 
-Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22); v1.8 (Claude Opus, same day) adds redirect rules and entities to the network filters (section 5) and tracking links (section 23). M0 to M10 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
+Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22); v1.8 (Claude Opus, same day) adds redirect rules and entities to the network filters (section 5) and tracking links (section 23), and updates of the extension itself (section 24). M0 to M11 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
 
 Two markers appear throughout:
 
@@ -41,7 +41,7 @@ Sources and versions are in VERIFIED.md ("Page tools"). Only what was read in th
 
 What The BlockADe lacks against them today (2026-12-27; what this list named before v1.7 is built):
 
-- releases that reach the user by themselves: there is no store listing, so the extension's code and scriptlet library are as old as its build (the lists are not, section 21);
+- a store listing, and with it updates that need no help: an extension loaded from a folder announces a new version, but a script or the user has to put it there (section 24);
 - popunders, and picking inside a frame;
 - any language but English in the interface.
 
@@ -640,7 +640,7 @@ All Doctor state is in `storage.local` under `tmp.doctor:<tabId>` (section 19.1)
 - **uBO backup**: recognised by its keys (`userFilters`, `dynamicFilteringString`, `selectedFilterLists`). Its filters are appended to the user's under a comment line, its rules replace the user's for the same cells (switch lines and `behind-the-scene` rules are listed as left out), and its `whitelist` entries that are hostnames become trusted sites.
 - **The desired-state hash** now also covers the privacy rules, the compiled firewall and the content-script registrations, so it compares the whole applied state (the export-import test compares it across two profiles).
 - **Managed settings** (`shared/managed.ts`, `extension/managed_schema.json`): `enabledRulesets` (set and locked), `trustedSites`, `privacy` (each given switch locked). The reconciler lays them over the user's settings and sites; the Lists and Privacy tabs show the lock. A change of policy (`storage.onChanged`, area `managed`) runs the reconciler. Not tested in a browser: setting a policy needs administrator rights.
-- **Release** (`npm run release`, `scripts/release.mjs`, `scripts/zip.mjs`): builds the distributable rulesets into `release/.work/` (so the personal `rulesets/` and `dist/` stay as they are), builds the extension from them, and writes `release/blockade-<version>.zip` with a `.sha256`; entries are sorted and dated alike, so the same build gives the same archive. `-- --personal` keeps every list. `scripts/m8/check-release.mjs` loads the archive in each installed browser.
+- **Release** (`npm run release`, `scripts/release.mjs`, `scripts/zip.mjs`): builds the distributable rulesets into `release/.work/` (so the personal `rulesets/` and `dist/` stay as they are), builds the extension from them, and writes `release/blockade-<version>.zip` with a `.sha256`; entries are sorted and dated alike, so the same build gives the same archive (`manifest.json` is last, section 24.3). It also makes `release/blockade-update.mjs`, the updater (24.4). `-- --personal` keeps every list. `scripts/m8/check-release.mjs` loads the archive in each installed browser.
 
 ## 12. Service worker and reconciler
 
@@ -691,13 +691,14 @@ Fetched and scheduled like the bundled lists (section 21.2). An update stores th
 
 | Where | Key | Content |
 |-------|-----|---------|
-| `storage.local` | `settings` | global default mode, enabled rulesets, Full Blockade (`blockade`), context-menu item on or off (`contextMenu`), list updates `auto` or `manual` (`listUpdates`), popup filters on or off (`popups`, on when absent), tracking links on or off (`urlskip`, on when absent), privacy switches, active profile, UI preferences |
+| `storage.local` | `settings` | global default mode, enabled rulesets, Full Blockade (`blockade`), context-menu item on or off (`contextMenu`), list updates `auto` or `manual` (`listUpdates`), popup filters on or off (`popups`, on when absent), tracking links on or off (`urlskip`, on when absent), the check for new versions on or off (`appUpdates`, on when absent), privacy switches, active profile, UI preferences |
 | | `sites` | per-site switches, with optional `expiresAt` |
 | | `firewall.permanent` | array of rule lines |
 | | `userFilters` | the user's filter text (19.2) |
 | | `userFilters.status` | derived: counts, problem lines, which lines belong to which site |
 | | `subscriptions` | url, title, slot, enabled, order, trusted |
 | | `lists.fetch`, `lists.state` | download metadata per URL; update state per bundled ruleset (21.5) |
+| | `app.update` | what is known of new versions of the extension (section 24). Not in `RECONCILE_KEYS`. |
 | | `profiles`, `schedules` | |
 | | `reconciler` | last applied hash, last error, budget usage |
 | | `profiles`, `schedules` (as built in M8, section 11) | profiles; schedules and the profile for outside them |
@@ -767,7 +768,7 @@ Users can restrict site access after install, so check `permissions.contains` an
 - **Trusted and untrusted sources.** Bundled lists and the user's own filters are trusted. Subscribed lists are untrusted by default: the compiler drops `trusted-*` scriptlets, `:style()`/`:remove()` actions, `csp=`, `permissions=`, `redirect=`, `redirect-rule=` and `urlskip=` from them and reports it. The user can mark a subscription trusted, with a warning.
 - **List text is hostile input.** The compiler must not panic on any input (fuzz it), enforces a maximum line length and list size, and validates selectors and regexes.
 - **Content scripts are untrusted.** They run in a web page's process. They cannot read or write the configuration, they never write it themselves, and what they may ask the worker for is a short, checked list (section 19.1 and 19.4).
-- **No telemetry.** The only network requests the extension makes are list downloads: the URLs of the bundled lists and of the user's subscriptions, without cookies (section 21.7).
+- **No telemetry.** The extension makes two kinds of network requests, both without cookies: list downloads, from the URLs of the bundled lists and of the user's subscriptions (section 21.7), and, when it was loaded from a folder, one question a day to GitHub for the newest version (section 24.2). Both can be switched off.
 - **Web-accessible resources** are the redirect resources and the two pages that navigations are redirected to: the strict-blocking page (section 8) and the page for tracking links (section 23). Neither does anything in a frame.
 - **Licence.** GPL-3.0-or-later. Keep uBO's headers on vendored files and record the commit. `lists/catalog.json` records each list's licence, attribution and whether it may be redistributed (checked 2026-12-10). Peter Lowe's list ("McRae GPL": no use that makes anybody money) is `redistributable: false`. It is compiled into personal builds; `npm run build-rulesets -- --distributable` leaves it out, and any build given to others must use that flag. Attributions appear in About.
 - **Store distribution** is an open decision (section 18). Unpacked use gets tier 1 attribution and `testMatchOutcome`; a store build must pass review as a single-purpose blocker with these permissions justified.
@@ -814,6 +815,7 @@ Harness facts (verified in M0; details in VERIFIED.md, "Testing notes"):
 | A compromised page process abuses the extension's content-script privileges | Configuration is closed to content scripts; their messages are checked; runtime cosmetic data is validated when read (19.1, 19.3, 19.4). |
 | Runtime cosmetic data is missing right after browser start | `cs:ready` marks a complete refill; without it the content script asks the worker (19.3). |
 | An updated list breaks sites | "Use the bundled version" per ruleset (21.6). |
+| Someone takes over the GitHub account and publishes a release | The extension never installs anything by itself. The updater script does, for those who run it: its checksum proves a complete download, not an honest one (24.5). |
 | A list host serves an error page or a truncated file | Downloads are checked, and an update with under 80 % of the build's filters is refused (21.2, 21.3). |
 | The lists drift further from the build than the update budget allows | The ruleset stays on its last version that fit and the dashboard asks for a rebuild (`npm run update-lists`). At the measured pace the budget lasts about a year. |
 
@@ -938,6 +940,8 @@ From extension pages (popup, dashboard), checked as in 19.1 rule 5:
 | `reconcile` | Run the reconciler, answer with its status (exists). |
 | `popup.check { url }` | From the strict-blocking page: check the sender's own tab at the address that page stands in for (section 22). |
 | `urlskip.pass { url }` | From the page for tracking links: it could not read this link. Lets the link's host through in the sender's own tab (section 23). |
+| `app.check` | From the dashboard: ask GitHub now for the newest version (section 24.2). |
+| `app.build` | From the popup and the dashboard: the id of the build the worker is from (section 24.3). |
 | `tool.start { tool, tabId, hints? }` | Start a page tool in that tab (19.5). Answers `{ ok }` or `{ ok: false, reason }`. |
 
 From content scripts. Each handler takes the tab and frame from `sender`, never from the message:
@@ -1265,7 +1269,7 @@ The popup shows nothing new.
 
 ### 21.7 Privacy and trust
 
-- The only requests are to the URLs of the bundled lists and of the user's subscriptions (section 16), without cookies, with conditional headers only. Nothing about the user or the browsing is sent.
+- The only requests for lists are to the URLs of the bundled lists and of the user's subscriptions (section 16), without cookies, with conditional headers only. Nothing about the user or the browsing is sent.
 - A list fetched at runtime from its catalog URL is trusted as much as the same list was at build time, because the build fetched it from the same URL. A subscription is untrusted unless the user marks it (section 16).
 - Updates never change code: scriptlets are packaged functions with arguments from the list (D8).
 
@@ -1374,3 +1378,69 @@ The page is web accessible, because a redirect target has to be. A web page can 
 - Navigations only: an address opened by typing, a link or a script. A tracking address inside a frame is loaded as it is.
 - The logger shows these redirects as "Tracking links", without the filter's name.
 - A `$urlskip` filter names the link's address, never the page it is on.
+
+## 24. Updates of the extension itself
+
+Lists update in the browser (section 21). The extension's code, the scriptlet library and the compiler do not: a browser updates extensions from a store or by policy, and The BlockADe is loaded from a folder. This section is about that case. The browser facts are in VERIFIED.md, "Updates".
+
+### 24.1 The three parts
+
+An extension cannot write into its own folder, and The BlockADe never runs code it downloaded (section 16). So an update has three parts, and the extension does the first and the last:
+
+1. **Know:** the extension asks GitHub once a day for the newest release and says so when it is newer (24.2).
+2. **Put:** the new files are written into the folder, by the updater script (24.4), by `npm run update` for a build from the source, or by hand.
+3. **Load:** the extension notices that its folder holds another build and reloads itself (24.3).
+
+All of it applies only when `chrome.management.getSelf()` reports `installType: "development"`, which is "Load unpacked". Otherwise there is no alarm, no request and no notice.
+
+### 24.2 Asking for the newest release
+
+`sw/appUpdate.ts`, run by the alarm `hz-app-update` (every 30 minutes, set by the reconciler) when a day has passed, 4 hours after a failure, or at once by "Check now" in the About tab:
+
+- `GET https://api.github.com/repos/Sinamirshahi/BlockADe/releases/latest`, with `credentials: "omit"` and `If-None-Match`. Drafts and pre-releases are not in the answer.
+- From the answer only the version number, the date and the archive's checksum are taken, each checked for its form, and only when the archive is there (`shared/release.ts`). The links the user sees are made from the version number. Nothing else in the answer is used or shown.
+- The host is part of the `LIST_FETCH` rule (section 21.2), so the user's own filters do not stop the question.
+- The result is in `app.update`: `{ checkedAt, nextAt, etag, latest, error, hidden, reloadedFor }`.
+
+A newer version is announced in the popup and on top of the dashboard, with a link to its release page and "Not now", which silences that version. The About tab always shows the state, and has the switch (`settings.appUpdates`, on when absent; part of the exported configuration). A build made from the source (`distributable` is not true in `rulesets/index.json`) is told to run `npm run update` instead of a download, because a release holds fewer lists.
+
+### 24.3 Loading a new build
+
+**The build id.** `extension/build.mjs` hashes all files of a build. The id is in the worker's code, in `build.json`, and in the manifest's `version_name`: `0.2.0 (lists 2026-12-27, build 1a2b3c4d)`. The same input gives the same id.
+
+**Noticing.** The worker reads `manifest.json` and `build.json` from its folder (an extension's `fetch` of its own files reads the disk) and compares the id with its own. Its own id, not that of `chrome.runtime.getManifest()`: when files are replaced while the browser is closed, the browser starts with the new manifest and the new pages but with the **old** worker and the old static rules, and stays so until a reload. The worker looks every 30 minutes and at every browser start.
+
+**A copy that is not complete** must not be loaded. Whoever writes a build writes `manifest.json` last (the updater, `npm run package`, and the order of files in the archive), and the ids in `manifest.json` and `build.json` must agree.
+
+**Reloading.** `chrome.runtime.reload()`. The new worker runs after about a second and a half, `onInstalled` runs the reconciler, dynamic rules and settings are kept, web pages stay open. What ends is `storage.session` (refilled), session rules made from `tmp.` keys, and the extension's own pages. So the worker waits while one of the extension's pages is open, a tab is paused, temporary firewall rules are in force, or a page tool or the Doctor is at work. Meanwhile the popup and the dashboard offer "Load it now". It reloads once per build id (`reloadedFor`), so a reload that changes nothing is not repeated.
+
+### 24.4 The updater script
+
+`blockade-update.mjs` is part of every release: one file, for Node 20 or newer, without dependencies (`scripts/blockade-update.mjs` and `scripts/updater.mjs`, bundled by `npm run release`).
+
+`node blockade-update.mjs <folder> …` brings each folder to the newest release:
+
+- It downloads the archive, compares its SHA-256 with the `.sha256` file and with the digest GitHub reports, and checks every name (plain relative paths, nothing in `_metadata/`), the manifest's name and version, and the size.
+- It writes each file beside the old one and renames it, `manifest.json` last, then removes the files the new build does not have. The browser's `_metadata/` and anything else in the folder stay.
+- It fills a new or empty folder, and refuses one that holds something else. It leaves a build from the source alone unless told `--force`. `--check` only says what it would do.
+
+The user runs it, by hand or from cron or the Task Scheduler (README). `npm run package` writes its folders with the same function.
+
+### 24.5 Trust
+
+An update is as trustworthy as the GitHub account that publishes it. The checksum shows that the download is complete and is the one GitHub has; it does not protect against someone who can publish releases. Releases are built by GitHub Actions from a tag (24.6), so the source of each one can be looked up.
+
+### 24.6 Tests and releases on GitHub
+
+- `.github/workflows/test.yml`, on every push to `main` and every pull request: today's filter lists, all rulesets, type check, unit tests, compiler tests, and the end-to-end suite in four parts, with the timing tests alone. The token is read-only.
+- `.github/workflows/release.yml`, on a tag `v<version>`: checks that the tag, the manifest and CHANGELOG.md agree, runs the tests, builds the distributable archive from the same lists the tests used, loads it in the browsers of the runner (`check-release.mjs`), and publishes the archive, its checksum and the updater. Only the publishing job may write.
+- `npm version <x.y.z>` changes `package.json` and the manifest, commits and makes the tag. Nothing is published without a tag: there are no scheduled releases, since the lists update by themselves.
+- Actions are GitHub's own, pinned to a commit.
+- `fetch-lists` refuses an error page or a file less than half its last size, like the extension's own updates.
+
+### 24.7 Limits
+
+- Without the updater or a hand the new version stays an announcement.
+- Between the new files and the reload, at most half an hour while the browser runs, new pages work with the old worker.
+- "Developer mode" must stay on, as for every extension loaded from a folder: with it off, a reload leaves the extension disabled.
+- Version 0.1.0 has none of this: the first update from it needs "Reload" on the extension's card.

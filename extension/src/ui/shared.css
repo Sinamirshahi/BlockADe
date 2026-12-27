@@ -215,3 +215,28 @@ input[type='text'] {
   color: var(--accent);
   border-color: var(--accent);
 }
+
+/* A new version of the extension (DESIGN.md section 24) */
+.app-update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.app-update p {
+  margin: 0;
+}
+
+.app-update .actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.app-update .actions button {
+  width: auto;
+  min-height: 0;
+}

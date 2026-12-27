@@ -34,6 +34,8 @@ export interface Settings {
   popups?: boolean;
   /** Go straight to the destination of tracking links that a `$urlskip` filter names (section 23); on when absent. */
   urlskip?: boolean;
+  /** Ask GitHub once a day whether there is a newer version of the extension (section 24); on when absent. */
+  appUpdates?: boolean;
   /** Hosts the user asked not to be warned about again. */
   strictExempt?: string[];
   /**

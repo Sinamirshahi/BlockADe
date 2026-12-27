@@ -60,6 +60,12 @@ export const UPDATE_SCHEDULE = {
   MIN_FILTER_RATIO: 0.8,
 } as const;
 
+/** New versions of the extension (section 24): how often GitHub is asked, and the longest answer read. */
+export const APP_CHECK = { INTERVAL: 86_400_000, RETRY: 4 * 3_600_000, MAX_ANSWER: 1024 * 1024 } as const;
+
+/** How often the extension looks whether its folder holds another build (section 24). */
+export const APP_ALARM_TIMES = { delayInMinutes: 5, periodInMinutes: 30 };
+
 /**
  * What is left of the dynamic rule quotas for subscribed lists (section 6),
  * shared by them in the order the user arranged them.

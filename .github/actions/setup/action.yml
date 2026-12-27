@@ -1,0 +1,61 @@
+name: Set up the toolchains
+description: Node and the npm packages; Rust with wasm-bindgen-cli; Playwright's Chromium
+
+inputs:
+  rust:
+    description: Rust, for the compiler and the WASM module
+    default: 'true'
+  browser:
+    description: Playwright's Chromium
+    default: 'true'
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 22
+        cache: npm
+    - run: npm ci
+      shell: bash
+
+    - name: Rust and the wasm-bindgen version
+      if: inputs.rust == 'true'
+      id: rust
+      shell: bash
+      run: |
+        rustup toolchain install stable --profile minimal --target wasm32-unknown-unknown
+        rustup default stable
+        echo "version=$(rustc --version | cut -d' ' -f2)" >> "$GITHUB_OUTPUT"
+        echo "bindgen=$(sed -nE 's/^wasm-bindgen = "=?([0-9.]+)".*/\1/p' crates/blockade-wasm/Cargo.toml)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.rust == 'true'
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          target
+        key: cargo-${{ runner.os }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.lock') }}
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.rust == 'true'
+      id: bindgen
+      with:
+        path: ~/.cargo/bin/wasm-bindgen
+        key: wasm-bindgen-${{ runner.os }}-${{ steps.rust.outputs.bindgen }}
+    - if: inputs.rust == 'true' && steps.bindgen.outputs.cache-hit != 'true'
+      shell: bash
+      run: cargo install wasm-bindgen-cli --version "${{ steps.rust.outputs.bindgen }}" --locked
+
+    - name: The version of Playwright
+      if: inputs.browser == 'true'
+      id: playwright
+      shell: bash
+      run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      if: inputs.browser == 'true'
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+    - if: inputs.browser == 'true'
+      shell: bash
+      run: npx playwright install --with-deps chromium

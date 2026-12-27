@@ -93,7 +93,7 @@ const MODES = ['basic', 'standard', 'complete'];
 function checkSettings(v: unknown, skipped: ImportPlan['skipped']): Settings {
   const out: Settings = { schemaVersion: 1 };
   if (!isObj(v)) return out;
-  const bool = (k: 'blockade' | 'contextMenu' | 'strictBlocking' | 'popups' | 'urlskip') => {
+  const bool = (k: 'blockade' | 'contextMenu' | 'strictBlocking' | 'popups' | 'urlskip' | 'appUpdates') => {
     if (typeof v[k] === 'boolean') out[k] = v[k] as boolean;
   };
   bool('blockade');
@@ -101,6 +101,7 @@ function checkSettings(v: unknown, skipped: ImportPlan['skipped']): Settings {
   bool('strictBlocking');
   bool('popups');
   bool('urlskip');
+  bool('appUpdates');
   if (isStrArr(v['enabledRulesets'])) out.enabledRulesets = v['enabledRulesets'];
   if (v['listUpdates'] === 'auto' || v['listUpdates'] === 'manual') out.listUpdates = v['listUpdates'];
   if (typeof v['mode'] === 'string' && MODES.includes(v['mode'])) out.mode = v['mode'] as NonNullable<Settings['mode']>;
@@ -112,7 +113,7 @@ function checkSettings(v: unknown, skipped: ImportPlan['skipped']): Settings {
     out.privacy = {};
     for (const k of ['stripParams', 'gpc', 'blockPings'] as const) if (typeof p[k] === 'boolean') out.privacy[k] = p[k] as boolean;
   }
-  const known = ['blockade', 'contextMenu', 'strictBlocking', 'popups', 'urlskip', 'enabledRulesets', 'listUpdates', 'mode', 'strictExempt', 'journal', 'activeProfile', 'privacy', 'schemaVersion'];
+  const known = ['blockade', 'contextMenu', 'strictBlocking', 'popups', 'urlskip', 'appUpdates', 'enabledRulesets', 'listUpdates', 'mode', 'strictExempt', 'journal', 'activeProfile', 'privacy', 'schemaVersion'];
   for (const k of Object.keys(v)) if (!known.includes(k)) skipped.push({ what: `settings.${k}`, reason: 'unknown' });
   return out;
 }

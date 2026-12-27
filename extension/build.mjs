@@ -55,6 +55,9 @@ const outdir = path.resolve(ROOT, values.outdir ?? (isTest ? 'dist-test' : 'dist
 await rm(outdir, { recursive: true, force: true });
 await mkdir(outdir, { recursive: true });
 
+/** Stands for the build's id in the worker's code until it is known (below). */
+const BUILD_MARK = '@build@';
+
 const common = {
   bundle: true,
   target: 'chrome145',
@@ -64,7 +67,7 @@ const common = {
   sourcemap: isTest ? 'inline' : false,
   jsx: 'automatic',
   jsxImportSource: 'preact',
-  define: { __HZ_PROFILE__: JSON.stringify(profile) },
+  define: { __HZ_PROFILE__: JSON.stringify(profile), __HZ_BUILD__: JSON.stringify(BUILD_MARK) },
   absWorkingDir: EXT,
 };
 
@@ -182,7 +185,6 @@ await cp(WASM, path.join(outdir, 'wasm'), { recursive: true });
 await mkdir(path.join(outdir, 'rulesets'), { recursive: true });
 await cp(path.join(EXT, 'src', 'war', 'resources.json'), path.join(outdir, 'rulesets', 'resources.json'));
 const compilerHash = createHash('sha256').update(await readFile(path.join(WASM, 'blockade_wasm_bg.wasm'))).digest('hex').slice(0, 16);
-await writeFile(path.join(outdir, 'build.json'), JSON.stringify({ compiler: compilerHash, rulesets: index.generatedAt ?? null }) + '\n');
 
 // Scriptlets and cosmetic filters -> content scripts (registered by the reconciler).
 const registry = await loadRegistry(VENDOR_UBO, path.join(EXT, 'src', 'war'));
@@ -262,8 +264,24 @@ await writeFile(path.join(outdir, 'rulesets', 'index.json'), JSON.stringify(inde
 if (ruleResources.length) manifest.declarative_net_request.rule_resources = ruleResources;
 else delete manifest.declarative_net_request;
 
+// The build's id is a hash of its files. The worker carries it, and the
+// manifest names it and is written last, here and by everything that copies a
+// build: a worker that finds another id than its own in the extension's folder
+// loads the new files (DESIGN.md section 24).
+const build = createHash('sha256');
+build.update(JSON.stringify(manifest));
+for (const f of (await readdir(outdir, { recursive: true, withFileTypes: true })).filter((x) => x.isFile()).map((x) => path.relative(outdir, path.join(x.parentPath, x.name)).split(path.sep).join('/')).sort()) {
+  build.update(`\0${f}\0`).update(await readFile(path.join(outdir, f)));
+}
+const buildId = build.digest('hex').slice(0, 8);
+const worker = (await readFile(path.join(outdir, 'sw.js'), 'utf8')).split(BUILD_MARK);
+if (worker.length !== 2) throw new Error('build: the worker does not carry the build id once');
+await writeFile(path.join(outdir, 'sw.js'), worker.join(buildId));
+const listDate = index.rulesets.flatMap((r) => (r.lists ?? []).flatMap((l) => (l.files ?? []).map((f) => f.fetchedAt ?? ''))).reduce((a, b) => (b > a ? b : a), '').slice(0, 10);
+manifest.version_name = `${manifest.version} (${listDate ? `lists ${listDate}, ` : ''}build ${buildId})`;
+await writeFile(path.join(outdir, 'build.json'), JSON.stringify({ compiler: compilerHash, rulesets: index.generatedAt ?? null, build: buildId }) + '\n');
 await writeFile(path.join(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`build: ${profile} -> ${path.relative(ROOT, outdir)} (${ruleResources.length} rulesets)`);
+console.log(`build: ${manifest.version_name}, ${profile} -> ${path.relative(ROOT, outdir)} (${ruleResources.length} rulesets)`);
 
 async function copyFiltered(from, to, keep) {
   for (const entry of await readdir(from, { withFileTypes: true, recursive: true })) {

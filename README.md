@@ -4,7 +4,7 @@
 
 A Manifest V3 ad and tracker blocker for Chromium-based browsers (Chrome, Edge, Brave). It compiles the filter lists uBlock Origin uses into the browser's own blocking rules and content scripts, so blocking keeps working with the extension's background worker asleep.
 
-**Status: version 0.1.0, every milestone of [docs/ROADMAP.md](docs/ROADMAP.md) built (M0 to M10).** What it does:
+**Status: version 0.2.0, every milestone of [docs/ROADMAP.md](docs/ROADMAP.md) built (M0 to M11).** What it does:
 - **Network blocking** with uBlock filters, EasyList, EasyPrivacy and Peter Lowe's list. Optional: AdGuard URL Tracking, 27 regional lists (the ones for your browser's languages are switched on at install), cookie notices and other annoyances.
 - **YouTube ads.** Video ads and feed ad cards are blocked the way uBlock Origin and uBO Lite do it. Scriptlets remove the ads from the player's data before YouTube reads it, because the ads come from the same servers as the videos, and cosmetic filters hide the ad slots.
 - **Site-specific hiding** of leftover ad boxes (cosmetic filtering), including uBO's procedural filters.
@@ -28,6 +28,7 @@ A Manifest V3 ad and tracker blocker for Chromium-based browsers (Chrome, Edge, 
 - **Profiles and schedules** (Profiles tab): save the lists, the default mode, the privacy switches and your firewall rules for all sites as a profile ("Focus", "Relaxed"), switch between them, and let a schedule switch them on set days and times, also with no window of the extension open.
 - **Backup** (Backup tab): your whole configuration as one file, and import of it or of a uBlock Origin backup (its My filters, My rules and trusted sites). You see what would change before anything is written.
 - **For administrators:** lists, trusted sites and privacy switches can be set and locked by policy (`storage.managed`; schema in `extension/managed_schema.json`).
+- **New versions:** the extension asks GitHub once a day whether there is a newer release, and tells you. With the [updater script](#update-the-extension) it stays current without your help. The switch is in the About tab.
 - **Dashboard:** manages all of the above.
 
 ## Install
@@ -40,7 +41,7 @@ The extension is not in any web store, so each browser loads it as an unpacked f
 2. Unzip it into a folder of its own (one folder per browser).
 3. Load that folder as in step 2 below ("Load it").
 
-A release holds the lists that may be passed on (not Peter Lowe's). It does not update itself: for a new version, unzip it over the same folder and click **Reload** on the extension's card. `npm run release` makes the archive from the source.
+A release holds the lists that may be passed on (not Peter Lowe's list and five regional ones). For new versions, see [Update the extension](#update-the-extension).
 
 ### 1. Build it
 
@@ -88,7 +89,30 @@ If you were already on YouTube, reload the tab once after installing.
   - **Profiles:** profiles and their schedules.
   - **Tools:** the logger, the traffic journal, the URL tester and "Try this list".
   - **Backup:** export and import of your configuration, and of a uBlock Origin backup.
-  - **About:** versions, licences and list credits.
+  - **About:** the version, new versions, licences and list credits.
+
+## Update the extension
+
+The BlockADe tells you in its popup when there is a new release. A browser does not update an extension that was loaded from a folder, and the extension cannot change its own files, so something has to put the new files there. The BlockADe then loads them by itself, within half an hour or at the next browser start, once none of its own pages is open.
+
+**With the updater script** (needs [Node](https://nodejs.org) 20 or newer): download `blockade-update.mjs` from the [Releases page](https://github.com/Sinamirshahi/BlockADe/releases) and give it the folder your browser loads, or several.
+
+```bash
+node blockade-update.mjs ~/BlockADe/chrome ~/BlockADe/brave
+```
+
+It checks the download against its checksum before it changes anything, and does nothing when you have the newest version. A new or empty folder gets the newest release, so it also does the first installation. To run it by itself every day:
+
+- **Linux, macOS:** `crontab -e`, then a line such as `0 12 * * * node "$HOME/blockade-update.mjs" "$HOME/BlockADe/chrome"`
+- **Windows:** `schtasks /Create /SC DAILY /ST 12:00 /TN BlockADe /TR "node C:\Tools\blockade-update.mjs C:\Tools\BlockADe\chrome"`
+
+If `node` is not found there, write its full path. Running the script by itself every day means trusting this repository with code in your browser every day; without it, you decide for each version.
+
+**By hand:** unzip the new release over the same folder.
+
+**Built from the source:** `npm run update` in the project folder fetches the new source and fresh lists and rebuilds the `release` folders.
+
+From version 0.1.0, click **Reload** on the extension's card once: it does not load new files by itself yet. Your settings stay in every case.
 
 ## Update the filter lists
 
@@ -100,7 +124,7 @@ An update is applied on top of the lists built into the extension, within a budg
 npm run update-lists
 ```
 
-Then click **Reload** on the extension's card in each browser. The folders keep their location, so your settings stay.
+The BlockADe loads the new build by itself, or at once with **Reload** on the extension's card. The folders keep their location, so your settings stay.
 
 ## What MV3 cannot block
 

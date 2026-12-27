@@ -1,0 +1,55 @@
+# Publishes a release: push a tag v<version> (`npm version`, see CLAUDE.md).
+# The tests run first, with today's filter lists, and the archive is built
+# from those same lists. It holds only the lists that may be passed on.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: The tag and the version agree
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: |
+          test "v$(node -p "require('./extension/manifest.json').version")" = "$GITHUB_REF_NAME"
+          node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}"
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/test.yml
+
+  release:
+    name: Build and publish
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: lists
+          path: lists/cache
+      - run: npm run release
+      - run: node scripts/m8/check-release.mjs "release/blockade-${GITHUB_REF_NAME#v}.zip"
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          node scripts/release-notes.mjs "$version" > notes.md
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "The BlockADe $version" --notes-file notes.md \
+            "release/blockade-$version.zip" "release/blockade-$version.zip.sha256" release/blockade-update.mjs

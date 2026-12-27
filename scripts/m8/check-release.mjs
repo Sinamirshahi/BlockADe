@@ -107,3 +107,5 @@ for (const b of BROWSERS) {
 server.close();
 console.log(`check-release: ${path.relative(ROOT, archive)} (${files.length} files)`);
 for (const r of results) console.log(JSON.stringify(r));
+// Branded Chrome loads no extension from the command line; that is no failure of the archive.
+if (results[0].result !== 'ok' || results.some((r) => /^(FAILED|error)/.test(r.result))) process.exitCode = 1;

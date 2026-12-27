@@ -14,6 +14,7 @@ import { ALARM } from './lists/apply.ts';
 import { runUpdate } from './lists/update.ts';
 import { PROCEED_KEY, type Proceed } from './strict.ts';
 import { PASS_KEY } from './urlskip.ts';
+import { APP_ALARM, checkRelease, reloadIfReplaced, runAppAlarm, workerBuild } from './appUpdate.ts';
 import { webHost } from '../shared/urlPattern.ts';
 import { endSession, MENU_ID, onToolMessage, startTool, TOOLS, type Hints, type ToolName } from './tools.ts';
 
@@ -38,6 +39,8 @@ export function onInstalled(details: chrome.runtime.InstalledDetails): void {
 export function onStartup(): void {
   void (async () => {
     await removeTmpKeys();
+    // Files replaced while the browser was closed (section 24): this is still the old worker.
+    if (await reloadIfReplaced().catch(() => false)) return;
     await enableBadge();
     await runSchedule().catch(() => undefined);
     await reconcile('startup');
@@ -82,6 +85,8 @@ const extensionBase = (): string => chrome.runtime.getURL('/');
  * - `strict.proceed`, `strict.exempt` (the strict-blocking page): open the site in this tab, or always.
  * - `urlskip.pass` (the page for tracking links, section 23): it could not read
  *   the link; links on that host go to the host itself in this tab.
+ * - `app.check` (the dashboard): ask GitHub now whether there is a newer version (section 24).
+ * - `app.build` (popup, dashboard): the build this worker is from.
  */
 export function onMessage(msg: unknown, sender: chrome.runtime.MessageSender, sendResponse: (r: unknown) => void): boolean {
   const m = msg as { type?: string; css?: unknown; previous?: unknown; keys?: unknown } | null;
@@ -124,6 +129,15 @@ export function onMessage(msg: unknown, sender: chrome.runtime.MessageSender, se
       const status = await reconcile(m.type!);
       sendResponse({ ok: !status.error, ...(status.error ? { error: status.error } : {}) });
     })();
+    return true;
+  }
+  if (m?.type === 'app.build') {
+    if (trusted) sendResponse(workerBuild());
+    return false;
+  }
+  if (m?.type === 'app.check') {
+    if (!trusted) return false;
+    checkRelease(true).then(sendResponse, (e: unknown) => sendResponse({ error: String((e as Error)?.message ?? e) }));
     return true;
   }
   if (m?.type === 'tool.start') {
@@ -251,6 +265,10 @@ export function onAlarm(alarm: chrome.alarms.Alarm): void {
   if (alarm.name === FIREWALL_ALARM) {
     // An expiring firewall rule ended (section 7); the storage change runs the reconciler.
     void pruneExpired();
+    return;
+  }
+  if (alarm.name === APP_ALARM) {
+    void runAppAlarm().catch(() => undefined);
     return;
   }
   if (alarm.name !== ALARM) return;

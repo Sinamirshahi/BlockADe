@@ -11,12 +11,15 @@
 // extension/src/shared/listText.ts, which the extension's updater uses too).
 // lists/cache/index.json records ETags, fetch time, size and SHA-256 per URL;
 // lists/cache/lists.json records, per list, every file it was assembled from.
-// List text is data: it is never executed.
+// List text is data: it is never executed. An error page or a file less than
+// half its last size is refused, like in the extension's own updates (DESIGN.md
+// section 21.2); a failed download is tried three times.
 
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { refuseDownload } from '../extension/src/shared/listSchedule.ts';
 import { joinParts, MAX_LIST_BYTES, resolveIncludes } from '../extension/src/shared/listText.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -41,17 +44,34 @@ const index = JSON.parse(await readFile(indexPath, 'utf8').catch(() => '{}'));
 const listsPath = path.join(CACHE, 'lists.json');
 const listFiles = JSON.parse(await readFile(listsPath, 'utf8').catch(() => '{}'));
 
+async function request(url, headers) {
+  for (let tries = 1; ; tries++) {
+    let problem;
+    try {
+      const res = await fetch(url, { headers, redirect: 'follow', signal: AbortSignal.timeout(60_000) });
+      if (res.status < 500 && res.status !== 429) return res;
+      problem = new Error(`${url}: HTTP ${res.status}`);
+    } catch (err) {
+      problem = new Error(`${url}: ${err.cause?.code ?? err.message}`);
+    }
+    if (tries === 3) throw problem;
+    await new Promise((r) => setTimeout(r, tries * 3000));
+  }
+}
+
 async function fetchPart(url) {
   const prev = index[url];
   const headers = {};
   if (prev?.etag && !values.force) headers['If-None-Match'] = prev.etag;
-  const res = await fetch(url, { headers, redirect: 'follow' });
+  const res = await request(url, headers);
   if (res.status === 304) {
     return { text: await readFile(path.join(CACHE, prev.file), 'utf8'), meta: prev, fresh: false };
   }
   if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_BYTES) throw new Error(`${url}: larger than ${MAX_BYTES} bytes`);
+  const why = refuseDownload(buf.toString('utf8'), res.headers.get('content-type'), prev?.bytes, buf.length);
+  if (why) throw new Error(`${url}: refused (${why})`);
   const file = `parts/${createHash('sha256').update(url).digest('hex').slice(0, 16)}.txt`;
   await mkdir(path.join(CACHE, 'parts'), { recursive: true });
   await writeFile(path.join(CACHE, file), buf);
