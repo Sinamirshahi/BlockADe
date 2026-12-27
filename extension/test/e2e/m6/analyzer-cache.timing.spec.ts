@@ -3,9 +3,15 @@
 // (playwright.config.ts): with another browser busy beside it, both opens
 // carry the same extra delay and the ratio means less.
 
+import { availableParallelism } from 'node:os';
 import { expect, test, waitForReconcile, waitForRulesets } from '../support/fixtures.ts';
 
-test('the Analyzer snapshot is cached: the second open is at least five times faster', async ({ context, sw, extensionId }) => {
+// A cached open is short because its parts run side by side (the page, the worker's read of the
+// snapshot, the WASM compile). With four logical cores or fewer they queue: 3.4 to 5.3 times faster, on
+// GitHub's machines and on a desktop held to four (docs/VERIFIED.md, "Snapshot cache, timings").
+const TIMES_FASTER = availableParallelism() >= 8 ? 5 : 2.5;
+
+test(`the Analyzer snapshot is cached: the second open is at least ${TIMES_FASTER} times faster`, async ({ context, sw, extensionId }) => {
   await waitForRulesets(sw);
   await waitForReconcile(sw);
   const open = async (fresh: boolean) => {
@@ -53,5 +59,5 @@ test('the Analyzer snapshot is cached: the second open is at least five times fa
   );
   expect(firsts.every((x) => x.cached === 'false')).toBe(true);
   expect(seconds.every((x) => x.cached === 'true')).toBe(true);
-  expect(fastest(firsts.map((x) => x.ms)) / fastest(seconds.map((x) => x.ms))).toBeGreaterThanOrEqual(5);
+  expect(fastest(firsts.map((x) => x.ms)) / fastest(seconds.map((x) => x.ms))).toBeGreaterThanOrEqual(TIMES_FASTER);
 });

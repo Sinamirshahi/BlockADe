@@ -338,7 +338,7 @@ Acceptance:
 - Unpacked build: each blocked request in the e2e scenario shows the exact filter and list (tier 1), including one from a merged rule, one firewall rule, one user filter and one subscribed list.
 - With tier 1 disabled by a test flag: tiers 2 and 3 produce an answer labelled with its tier; a constructed case where prediction and observation disagree shows both.
 - The logger registers no listeners in the service worker; closing it leaves none behind.
-- Analyzer cache: second open of the logger is at least five times faster to first attribution than the first.
+- Analyzer cache: second open of the logger is at least five times faster to first attribution than the first (On a machine with fewer than eight logical cores the test asks for 2.5 times: see VERIFIED.md, "Snapshot cache, timings".)
 - Dry run of a test list against a recorded journal reports the expected would-block set and enables nothing.
 
 ## M7. Breakage Doctor
