@@ -1,7 +1,7 @@
 // M4c: reveal (DESIGN.md section 19.9).
 
 import { expect, tabIdOf, test, waitForReconcile, waitForRulesets, type Page } from '../support/fixtures.ts';
-import { applyUserFilters, display } from '../m4/support.ts';
+import { applyUserFilters, display, userFiltersApplied } from '../m4/support.ts';
 import { clickControl, extensionPage, inspect, isolated, startTool, userFiltersText, waitForTool } from '../m4b/support.ts';
 
 const PAGE = `<!DOCTYPE html><html><body>
@@ -50,7 +50,7 @@ test('reveal shows what is hidden and by which filter; "Keep showing" saves an e
   // The page cannot see the hiding: it is back in a user-origin sheet.
   await expect.poll(() => page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 
-  await waitForReconcile(sw, Date.now() - 2_000);
+  await userFiltersApplied(sw);
   await page.reload();
   await expect.poll(() => all(page)).toEqual(['visible', 'hidden', 'hidden', 'visible']);
 });
@@ -87,4 +87,32 @@ test('a page with nothing hidden says so', async ({ context, sw, server, extensi
   await waitForTool(sw, tabId, 'reveal');
   expect((await state(sw, tabId)).rows).toEqual([]);
   expect(await isolated(sw, tabId, () => !!(self as unknown as { hzTools?: { inspect(): { rect?(n: string): unknown } } }).hzTools?.inspect().rect?.('nothing'), null)).toBe(true);
+});
+
+test('a rule taken back at once is gone, however slow the worker inserts stylesheets', async ({ context, sw, server }) => {
+  await waitForRulesets(sw);
+  await waitForReconcile(sw);
+  const page = await context.newPage();
+  const url = server.html('site-a.test', '/slow-insert', PAGE);
+  await page.goto(url);
+  await expect.poll(() => all(page)).toEqual(['hidden', 'hidden', 'visible', 'visible']);
+  await expect.poll(() => page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+  // The worker handles messages side by side. Every insertion now takes a moment, as on a busy computer, so
+  // the page's next message would arrive before the sheet it replaces is in place.
+  await sw.evaluate(() => {
+    const insert = chrome.scripting.insertCSS.bind(chrome.scripting);
+    chrome.scripting.insertCSS = (async (i: chrome.scripting.CSSInjection) => {
+      await new Promise((r) => setTimeout(r, 300));
+      await insert(i);
+    }) as typeof chrome.scripting.insertCSS;
+  });
+  await isolated(sw, await tabIdOf(sw, url), async () => {
+    const tools = (globalThis as unknown as { hzCosmetic: { tools: { add(e: string): void; remove(e: string): void } } }).hzCosmetic.tools;
+    tools.add('#control');
+    await new Promise((r) => setTimeout(r, 50));
+    tools.remove('#control');
+  }, null);
+  await page.waitForTimeout(1_200);
+  expect(await all(page)).toEqual(['hidden', 'hidden', 'visible', 'visible']);
+  expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
 });

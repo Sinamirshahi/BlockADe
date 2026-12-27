@@ -65,7 +65,10 @@ if (!state.run) {
   const buckets: Bucket[] = [];
   const sheet = new CSSStyleSheet();
   let adopted = false;
-  let sent = '';
+  /** The user-origin stylesheet the worker has in place, and whether it confirmed it. */
+  let placed = '';
+  let confirmed = true;
+  let placing = false;
   let sendTimer: ReturnType<typeof setTimeout> | undefined;
   const extraCss: string[] = [];
   let engine: ProceduralEngine | undefined;
@@ -205,9 +208,9 @@ if (!state.run) {
     lastRules = rules;
     if (suspended) return;
     const css = [...rules, ...extraCss].join('\n');
-    if (!css && !sent) return;
+    if (!css && !placed && !adopted && !placing) return;
     sheet.replaceSync(css);
-    if (!adopted && sent !== css) {
+    if (css && !adopted && (placing || css !== placed)) {
       document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
       adopted = true;
     }
@@ -220,20 +223,32 @@ if (!state.run) {
     if (sendTimer !== undefined) return;
     sendTimer = setTimeout(() => {
       sendTimer = undefined;
-      const css = [...lastRules, ...extraCss].join('\n');
-      if (css === sent) return;
-      const previous = sent;
-      sent = css;
-      chrome.runtime
-        .sendMessage({ type: 'hz:insertCSS', css, previous })
-        .then((res: { ok?: boolean } | undefined) => {
-          if (res?.ok && sent === css && adopted) {
-            document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
-            adopted = false;
-          }
-        })
-        .catch(() => undefined);
+      void place();
     }, 0);
+  };
+
+  // One message at a time. The worker handles messages side by side: with two
+  // under way, the second could take the first sheet out before it is in, and
+  // that sheet would stay for good.
+  const place = async () => {
+    if (placing) return;
+    placing = true;
+    for (;;) {
+      const css = suspended ? '' : [...lastRules, ...extraCss].join('\n');
+      if (css === placed) break;
+      const message = css ? { type: 'hz:insertCSS', css, previous: placed } : { type: 'hz:removeCSS', css: placed };
+      try {
+        const res = (await chrome.runtime.sendMessage(message)) as { ok?: boolean } | undefined;
+        confirmed = res?.ok === true;
+      } catch {
+        confirmed = false;
+      }
+      placed = css;
+    }
+    placing = false;
+    if (!adopted || !confirmed) return;
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    adopted = false;
   };
 
   // Runtime data: one read of storage.session; if it is not filled yet (the
@@ -291,8 +306,7 @@ if (!state.run) {
       suspended = true;
       document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
       adopted = false;
-      if (sent) void chrome.runtime.sendMessage({ type: 'hz:removeCSS', css: sent }).catch(() => undefined);
-      sent = '';
+      void place();
     },
     resume() {
       if (!suspended) return;

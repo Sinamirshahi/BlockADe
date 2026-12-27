@@ -10,13 +10,21 @@ export const sha256 = (text: string): string => createHash('sha256').update(text
  * has compiled and applied exactly this text. Returns the reconciler status.
  */
 export async function applyUserFilters(sw: Worker, text: string): Promise<{ ok: boolean; error?: string }> {
-  const since = Date.now();
   await sw.evaluate((t) => chrome.storage.local.set({ userFilters: { text: t, updatedAt: Date.now() } }), text);
+  return userFiltersApplied(sw);
+}
+
+/**
+ * Waits until the user's filters as they are stored now (saved by a page tool, say) are compiled and
+ * applied. "A reconcile in the last seconds" is not enough: that one may be from before they were saved.
+ */
+export async function userFiltersApplied(sw: Worker): Promise<{ ok: boolean; error?: string }> {
+  const { text, updatedAt } = await sw.evaluate(async () => (await chrome.storage.local.get('userFilters'))['userFilters'] as { text: string; updatedAt: number });
   const want = sha256(text);
-  await expect
-    .poll(() => sw.evaluate(async () => ((await chrome.storage.local.get('userFilters.status'))['userFilters.status'] as { textHash?: string } | undefined)?.textHash), { timeout: 20_000 })
-    .toBe(want);
-  return waitForReconcile(sw, since, 20_000);
+  const status = () => sw.evaluate(async () => (await chrome.storage.local.get('userFilters.status'))['userFilters.status'] as { textHash?: string; at: number } | undefined);
+  await expect.poll(async () => (await status())?.textHash, { timeout: 20_000 }).toBe(want);
+  // The status is written while the reconciler works; its own mark follows when the rules are in place.
+  return waitForReconcile(sw, Math.max(updatedAt, (await status())!.at) - 1, 20_000);
 }
 
 /** The user's dynamic rules (ids 100,000 to 199,999). */

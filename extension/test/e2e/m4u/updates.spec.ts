@@ -179,8 +179,9 @@ test('automatic updates come from the alarm with no page open; manual mode waits
   await new Promise((r) => setTimeout(r, 2_500));
   expect((await updateRules(sw)).length).toBe(0);
 
+  const since = Date.now();
   await dash.evaluate(() => chrome.storage.local.set({ settings: { schemaVersion: 1, listUpdates: 'auto' } }));
-  await waitForReconcile(sw, Date.now() - 100);
+  await waitForReconcile(sw, since);
   for (const p of context.pages()) await p.close();
   await expect.poll(() => updateRules(sw), { timeout: 15_000 }).toHaveLength(1);
   expect(await status(sw)).toMatchObject({ state: 'updated' });
@@ -276,8 +277,9 @@ test('texts recorded for another build are not used', async ({ context, sw, serv
 
 test('with Full Blockade on, lists still update', async ({ context, sw, server, extensionId }) => {
   const dash = await setup(context, sw, server, extensionId);
+  const since = Date.now();
   await sw.evaluate(() => chrome.storage.local.set({ settings: { schemaVersion: 1, blockade: true } }));
-  await waitForReconcile(sw, Date.now() - 100);
+  await waitForReconcile(sw, since);
   serve(server, V2);
   expect((await updateNow(dash)).summary.rulesets['test-content']).toEqual({ result: 'changed' });
   expect((await updateRules(sw)).length).toBe(1);

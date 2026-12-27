@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { copyExtension, DIST_TEST, expect, getServiceWorker, launchWithExtension, tabIdOf, test, waitForReconcile, waitForRulesets, WorkerMonitor, type Page, type Worker } from '../support/fixtures.ts';
 import type { TestServer } from '../support/server.ts';
-import { display } from '../m4/support.ts';
+import { display, userFiltersApplied } from '../m4/support.ts';
 import { clickControl, extensionPage, inspect, isolated, startTool, toolSession, userFiltersText, waitForTool } from './support.ts';
 
 /** Four similar cards in a feed; the target has its own id. The page swallows contextmenu. */
@@ -46,8 +46,9 @@ test('right-click selects the clicked element, also when the page swallows the e
 test('without the recorder, the menu hints find the image, the frame, or nothing (hover mode)', async ({ context, sw, server, extensionId }) => {
   await waitForReconcile(sw);
   // A trusted site gets no content scripts, so no right-click recorder.
+  const since = Date.now();
   await sw.evaluate(() => chrome.storage.local.set({ sites: { 'site-c.test': { network: false } } }));
-  await waitForReconcile(sw, Date.now() - 50);
+  await waitForReconcile(sw, since);
   const img = server.url('cdn.test', '/hzt/hzasset.gif?t=hint');
   const frame = server.html('cdn.test', '/hzt/hzframe-hint', '<!DOCTYPE html><p>frame</p>');
   const url = server.html('site-c.test', '/b2', `<!DOCTYPE html><div id="wrap"><img id="pic" src="${img}" width="80" height="40"></div><iframe id="fr" src="${frame}" width="200" height="80"></iframe>`);
@@ -142,7 +143,7 @@ test('"Also stop it from loading" saves a network rule limited to the site, and 
   await clickControl(page, sw, tabId, 'hide');
   await expect.poll(() => display(page, 'slot')).toBe('hidden');
   expect((await userFiltersText(sw)).split('\n').slice(1, 3)).toEqual(['site-a.test###slot', s.network![0]]);
-  await waitForReconcile(sw, Date.now() - 2_000);
+  await userFiltersApplied(sw);
   await expect.poll(() => sw.evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).filter((r) => r.id >= 100_000 && r.id <= 199_999).length)).toBe(1);
   const before = server.hitsFor('cdn.test', '/hzt/hzasset.gif?t=stop').length;
   await page.reload();
