@@ -143,7 +143,7 @@ After M10 (2026-12-27): type check, 162 unit tests and the Rust tests pass; end 
 
 After M11 (2026-12-27): type check, 173 unit tests and the Rust tests pass with the lists of that day; end to end 154 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`, 3.9 minutes), then the 2 timing tests alone.
 
-After the new name (2026-12-27): type check, 174 unit tests and the Rust tests pass; end to end 155 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`), then the 2 timing tests alone. New since M11: the cosmetic script sends one stylesheet message at a time (an exception could be lost on a slow computer; `m4c/reveal.spec.ts`).
+After the new name (2026-12-27): type check, 174 unit tests and the Rust tests pass; end to end 156 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`), then the 2 timing tests alone. New since M11: the cosmetic script sends one stylesheet message at a time (an exception could be lost on a slow computer; `m4c/reveal.spec.ts`).
 
 The move to Linux:
 - The vendored uBO files arrived with Windows line endings (CRLF), from a Windows git checkout. They were re-vendored at the same commit (`npm run vendor-ubo -- --commit 81f8231aa46a9147121b190c364fb644831f1c19`). The content is unchanged and no file has CRLF line endings now.
@@ -177,5 +177,5 @@ Every milestone of the roadmap is built. What could come next is in `docs/ROADMA
 
 Open with the owner:
 - **GitHub:** github.com/Sinamirshahi/BlockADe (the owner's personal account, not FH-Prevail; public; its history was rewritten on 2026-12-27; made private and public again on 2026-12-11 at the owner's request). Commits are authored `Sina <69137750+Sinamirshahi@users.noreply.github.com>`, with no co-author lines (the owner's decision). Ask before pushing.
-- **Releases:** made by GitHub Actions from a tag `v<version>` (Commands, above; DESIGN.md 24.6). Every push to `main` runs all tests there. A store listing (Chrome Web Store, Edge Add-ons) is not set up.
+- **Releases:** made by GitHub Actions from a tag `v<version>` (Commands, above; DESIGN.md 24.6). Every push to `main` runs all tests there. A store listing (Chrome Web Store, Edge Add-ons) is not set up. The releases before 0.3.1 are hidden as drafts.
 - **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. After a rebuild the extension loads the new files by itself (within half an hour, or at the next browser start; Reload on its card does it at once). The owner's folders hold personal builds, which the updater script leaves alone. An unpacked extension's id, and with it its settings, depends on the folder's path: moving a folder a browser loads from means loading it anew.
