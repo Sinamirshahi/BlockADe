@@ -2,6 +2,16 @@
 
 Each part is also the text of that version's [release](https://github.com/Sinamirshahi/BlockADe/releases).
 
+## Unreleased
+
+### Changed
+
+- **Complete is now the default mode.** It also applies the hiding rules that lists have for every site, so blocked ads leave fewer empty boxes behind, and the annoyance lists work in full. If you never chose a default mode, you move to Complete with this version; a mode you chose stays. Should a site miss something, set it to Standard with the slider in the toolbar popup, or find the rule with "Show hidden" or the Doctor. The default for all sites is in the dashboard's Sites tab.
+
+### Fixed
+
+- The Lists tab said that generic hiding rules were not applied yet. They have been since 0.1.0, in the Complete mode.
+
 ## 0.3.1 (2026-12-27)
 
 The new name now goes all the way down: the extension's internal storage uses it too. Your settings, stored lists and backups from older versions keep working.

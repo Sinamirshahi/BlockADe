@@ -471,10 +471,11 @@ Each site (a hostname, inheriting from its parent domains, then from the global 
 | `generic` | No generic cosmetic filters. |
 | `scriptlets` | No scriptlet injection. |
 
-The popup slider is a preset over these: **Off** (all off), **Basic** (network only), **Standard** (network, cosmetic, scriptlets; the default), **Complete** (all four). The dashboard exposes the individual switches. The firewall of section 7 is separate and applies in every mode except Off. Full Blockade (section 11) is separate from these presets too: it is a global text-only mode, not a filtering level. (The top preset was called "Full" until v1.5; it was renamed so that it cannot be confused with Full Blockade.)
+The popup slider is a preset over these: **Off** (all off), **Basic** (network only), **Standard** (network, cosmetic, scriptlets), **Complete** (all four; the default). The dashboard exposes the individual switches. The firewall of section 7 is separate and applies in every mode except Off. Full Blockade (section 11) is separate from these presets too: it is a global text-only mode, not a filtering level. (The top preset was called "Full" until v1.5; it was renamed so that it cannot be confused with Full Blockade.)
 
 How the switches are applied (`shared/modes.ts`, `layerScope()` in `sw/desired.ts`):
-- A site entry stores only what differs from the default mode; a host takes the entry of its nearest parent domain. The global default is Basic, Standard (when unset) or Complete; Off exists per site only, as `network: false`.
+- A site entry stores only what differs from the default mode; a host takes the entry of its nearest parent domain. The global default is Basic, Standard or Complete (when unset); Off exists per site only, as `network: false`.
+- **Why Complete is the default** (since 2026-12-27; Standard before). Without the generic layer, blocked ads leave empty boxes on sites the lists have no own rules for, and the annoyance lists (section 20) work only in part. The price is some script time per frame, one stylesheet message from every document (each has the unkeyed generic selectors, so the worker wakes for pages that Standard would leave alone; no paint waits for it), both in VERIFIED.md, "The default mode", and a higher chance that something wanted is hidden; the slider, "Show hidden" (19.9) and the Doctor (section 10) undo that per site. An unset default follows the built-in one, so installs that never chose a mode moved to Complete with the update, as does a profile saved without a mode. A mode the user chose is kept.
 - `network` off: a trusted site. It gets no content scripts at all (`excludeMatches` on every registration) and the rule pair above.
 - `cosmetic`, `generic`, `scriptlets`: each list layer is its own set of registrations (hostname buckets, `hz-generic-<ruleset>`, `hz-scriptlets-*` and the user scripts of updated lists, 21.4). With the layer on in the default mode, sites that switch it off are excluded; with it off, the registration runs only on sites that switch it on.
 - The cosmetic runtime (`hz-cosmetic`) runs on every page that is not trusted, whatever the layers: it applies the user's own filters, which follow every mode except Off (D11: the user wrote them), and it records right-clicks for the picker. For list data that reaches it at runtime (updates, 21.4) it reads the switches from the record `cs:switches` in `storage.session`: `{ d: { cosmetic, generic }, s: { <site>: { cosmetic?, generic? } } }`.
@@ -647,7 +648,7 @@ All Doctor state is in `storage.local` under `tmp.doctor:<tabId>` (section 19.1)
 Rules the worker code must follow:
 
 1. **`sw/index.ts` registers every event listener synchronously at the top level** and contains nothing else. A listener added after an `await` is missed when the event is what woke the worker.
-2. **No state in module variables** beyond caches that can be rebuilt. The worker is stopped after about 30 seconds idle. (One event wakes it for something a page does without asking: a page opening a tab, section 22. That is once per tab, not per request, so D2 holds.)
+2. **No state in module variables** beyond caches that can be rebuilt. The worker is stopped after about 30 seconds idle. (One event wakes it for something a page does without asking: a page opening a tab, section 22. That is once per tab, not per request, so D2 holds. The cosmetic script's stylesheet message, section 8, wakes it once or a few times per document that has hiding rules; in the Complete mode that is every document.)
 3. **Optional-permission gate.** `if (chrome.webRequest) { …addListener… }` at the top level. The API object exists only while the optional `webRequest` permission is granted, so granting the permission is what enables the background observer, and the check is synchronous. Revoking it disables the observer.
    - Verified in M0: after the next worker start, the gate registers the listeners, and requests wake the worker.
    - The worker that is running at the moment of the grant does not have them, because its top-level code ran before the grant. So a top-level `permissions.onAdded` handler also registers them in that instance, through the same function as the gate.
@@ -1142,7 +1143,7 @@ Blockers are compared first by what they block out of the box. Two things are mi
 - Guards in `scripts/build-rulesets.mjs`: the build fails if the catalog declares more than 90 rulesets or a list has no licence. `--check` validates the catalog and prints what a build would contain, without compiling (the unit tests use it).
 - Limits: the manifest may declare 100 rulesets and enable 50 (section 2). The catalog stays under 90 so test and future rulesets fit. The build prints rule, regex and unsafe counts per ruleset; the Lists tab shows them next to what is still available.
 
-Annoyance lists rely heavily on generic cosmetic filters, which apply in the Complete mode only (section 8), like every list's generic filters; their site-specific filters and scriptlets apply in Standard.
+Annoyance lists rely heavily on generic cosmetic filters, which apply in the Complete mode only (section 8), like every list's generic filters; their site-specific filters and scriptlets apply in Standard too.
 
 **First run.** On `runtime.onInstalled` with reason `install`:
 

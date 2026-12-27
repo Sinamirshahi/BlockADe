@@ -26,7 +26,7 @@ export interface Settings {
   contextMenu?: boolean;
   /** List updates: automatic (default) or only on request (section 21). */
   listUpdates?: 'auto' | 'manual';
-  /** The global default mode (section 8); standard when absent. */
+  /** The global default mode (section 8); complete when absent. */
   mode?: 'basic' | 'standard' | 'complete';
   /** Strict blocking of documents (section 8, "Strict blocking"); on when absent. */
   strictBlocking?: boolean;

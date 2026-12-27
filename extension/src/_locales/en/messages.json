@@ -84,7 +84,7 @@
     "message": "$1 page-hiding (cosmetic) filters · $2 scriptlets"
   },
   "rulesetGeneric": {
-    "message": "$1 generic cosmetic filters (for every site) are not applied yet; they come with an optional mode later"
+    "message": "$1 generic page-hiding filters (for every site), applied where the mode is Complete"
   },
   "rulesetSources": {
     "message": "Sources"

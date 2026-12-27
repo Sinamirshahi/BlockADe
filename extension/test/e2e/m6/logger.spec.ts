@@ -133,6 +133,13 @@ test('without tier 1: tier 3 predicts, a disagreement shows both, and tier 2 the
 
 test('the logger registers no listeners in the service worker, and closing it leaves none behind', async ({ context, sw, server, extensionId }) => {
   await waitForReconcile(sw);
+  // Standard: in the Complete mode every page has hiding rules, whose stylesheet the worker inserts (it wakes for that).
+  const since = Date.now();
+  await sw.evaluate(async () => {
+    const s = (await chrome.storage.local.get('settings'))['settings'] as Record<string, unknown> | undefined;
+    await chrome.storage.local.set({ settings: { schemaVersion: 1, ...s, mode: 'standard' } });
+  });
+  await waitForReconcile(sw, since);
   const logger = await openLogger(context, extensionId);
   const listeners = () =>
     sw.evaluate(() => {

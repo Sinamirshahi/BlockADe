@@ -570,6 +570,22 @@ For DESIGN.md section 24. **Probe:** `node scripts/m11/reload-probe.mjs` loads a
 
 An extension loaded with `--load-extension` does not come back after a reload, so the test loads its copy over DevTools.
 
+## The default mode (2026-12-27)
+
+Question: what does Complete (generic hiding on every site) cost and bring, compared with Standard? Production build, core list only, Playwright's Chromium 159, headless, Fedora Linux 43, a fast 20-thread desktop. A slower computer takes longer.
+
+Local pages, 15 loads each, medians, two runs per mode (they agreed within 3 ms of script time). Script time is DevTools' `ScriptDuration`, 400 ms after `load`:
+
+| Page | Script, Standard | Script, Complete | First contentful paint | JS heap |
+|---|---|---|---|---|
+| One paragraph | 3 ms | 8 ms | 48 → 64 ms | 4.5 → 5.4 MB |
+| 10 iframes | 30 ms | 62 ms | none (no text in the top frame) | 13 → 21 MB |
+| 5,000 elements, each with its own class and id | 3 ms | 66 ms | 112 → about 142 ms | 4.5 → 6.2 MB |
+
+Ten public home pages, 5 s after loading: six loaded in both modes. In Standard, three of them still showed elements that core's generic filters name (theguardian.com: empty ad slots, one of 1280×294 at the top of the page; speedtest.net and w3schools.com: small leftovers); in Complete none did. The other three had none in either mode. No damage was seen, but six home pages say little about how often a generic filter hides something wanted.
+
+**The worker wakes for every page in Complete.** The filters without a class or id key (546 in core) apply everywhere, so even a page with nothing to hide sends its stylesheet to the worker. In Standard such a page leaves a stopped worker asleep. Found by `m6/logger.spec.ts` ("the logger registers no listeners…"): 8 of 8 runs failed with Complete as the default, 8 of 8 passed with Standard, which the test now sets. A test that needs a sleeping worker must do the same.
+
 ## Testing notes for later milestones
 
 - URLs in the e2e suite carry a port (`http://ads.test:PORT/…`), so `||ads.test/path` never matches. Use `requestDomains` (or `||ads.test^`) plus a separate path filter.

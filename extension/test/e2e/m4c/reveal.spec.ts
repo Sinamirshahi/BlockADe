@@ -55,6 +55,29 @@ test('reveal shows what is hidden and by which filter; "Keep showing" saves an e
   await expect.poll(() => all(page)).toEqual(['visible', 'hidden', 'hidden', 'visible']);
 });
 
+test('a rule for every site that hides something here: reveal names it, and "Keep showing" excepts this site only', async ({ context, sw, server, extensionId }) => {
+  await waitForRulesets(sw);
+  await waitForReconcile(sw);
+  const body = '<!DOCTYPE html><html><body><div class="hz-generic" id="generic">wanted</div></body></html>';
+  const page = await context.newPage();
+  const url = server.html('site-a.test', '/reveal-generic', body);
+  await page.goto(url);
+  await expect.poll(() => display(page, 'generic')).toBe('hidden');
+  const tabId = await tabIdOf(sw, url);
+  const ext = await extensionPage(context, extensionId);
+  await startTool(ext, tabId, 'reveal');
+  await waitForTool(sw, tabId, 'reveal');
+  await expect.poll(async () => (await state(sw, tabId)).rows.find((r) => r.selector === '.hz-generic')).toMatchObject({ sources: ['test-content'], count: 1, filter: '##.hz-generic', list: 'Test: content' });
+  await clickControl(page, sw, tabId, `keep-${(await state(sw, tabId)).rows.findIndex((r) => r.selector === '.hz-generic')}`);
+  await expect.poll(() => userFiltersText(sw)).toContain('site-a.test#@#.hz-generic');
+  await clickControl(page, sw, tabId, 'done');
+  await userFiltersApplied(sw);
+  await page.reload();
+  await expect.poll(() => display(page, 'generic')).toBe('visible');
+  await page.goto(server.html('site-c.test', '/reveal-generic', body));
+  await expect.poll(() => display(page, 'generic')).toBe('hidden');
+});
+
 test('for the user\'s own rule reveal offers "Delete this rule", which Undo takes back', async ({ context, sw, server, extensionId }) => {
   await waitForReconcile(sw);
   await applyUserFilters(sw, 'site-a.test##.hz-mine\n');

@@ -19,8 +19,9 @@ export const PRESETS: Record<Mode, Required<SiteSettings>> = {
   complete: { network: true, cosmetic: true, generic: true, scriptlets: true },
 };
 
+/** The mode of a site without its own switches: Complete unless the user chose another. */
 export function defaultMode(settings: Settings): Exclude<Mode, 'off'> {
-  return settings.mode && DEFAULT_MODES.includes(settings.mode) ? settings.mode : 'standard';
+  return settings.mode && DEFAULT_MODES.includes(settings.mode) ? settings.mode : 'complete';
 }
 
 /** The site entry that applies to a host: the host's own, else its nearest parent domain's. */

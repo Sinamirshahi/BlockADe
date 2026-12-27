@@ -126,6 +126,27 @@ test('a page broken by one cosmetic filter: found, and the exception fixes it', 
   expect(await leftovers(sw)).toEqual({ rules: 0, keys: [] });
 });
 
+test('a page broken by a list\'s rule for every site: found, and the exception fixes it', async ({ context, sw, server, extensionId }) => {
+  await waitForRulesets(sw);
+  await waitForReconcile(sw);
+  const url = server.html('doc3.test', '/broken', '<!DOCTYPE html><body><div class="hz-generic" id="app">the app</div></body>');
+  const site = await context.newPage();
+  await site.goto(url);
+  const works = async () => {
+    await site.waitForTimeout(250);
+    return site.evaluate(() => getComputedStyle(document.getElementById('app')!).display !== 'none');
+  };
+  await expect.poll(works).toBe(false);
+  const doc = await openDoctor(context, sw, extensionId, url);
+  await diagnose(doc, works);
+  await expect(doc.getByTestId('doctor-found')).toHaveAttribute('data-kind', 'cosmetic');
+  await expect(doc.getByTestId('doctor-fix-line')).toHaveText('doc3.test#@#.hz-generic');
+  await doc.getByTestId('doctor-apply-fix').click();
+  await expect(doc.getByTestId('doctor-fixed')).toBeVisible({ timeout: 30_000 });
+  await expect.poll(works).toBe(true);
+  expect(await leftovers(sw)).toEqual({ rules: 0, keys: [] });
+});
+
 test('when the blocker is not the cause, the Doctor says so after step 1', async ({ context, sw, server, extensionId }) => {
   await waitForReconcile(sw);
   const url = server.html('doc.test', '/self-broken', '<!DOCTYPE html><body><script>/* the app never starts */</script></body>');

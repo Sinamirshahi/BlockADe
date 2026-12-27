@@ -30,16 +30,26 @@ async function load(page: Page, server: TestServer, host: string, tag: string): 
   };
 }
 
-test('generic hiding applies only in the Complete mode, also to elements added later, and honours a site exception', async ({ context, sw, server }) => {
+/** What the popup's slider stores for a site that differs from the default mode. */
+const STANDARD = { cosmetic: true, generic: false, scriptlets: true };
+const COMPLETE = { cosmetic: true, generic: true, scriptlets: true };
+
+test('generic hiding applies in the Complete mode (the default) only, also to elements added later, and honours a site exception', async ({ context, sw, server }) => {
   await waitForRulesets(sw);
   await waitForReconcile(sw);
   const page = await context.newPage();
-  expect(await load(page, server, 'site-a.test', 'std')).toMatchObject({ specific: 'hidden', generic: 'visible', later: 'visible' });
-  await setSites(sw, { 'site-a.test': { cosmetic: true, generic: true, scriptlets: true } });
-  expect(await load(page, server, 'site-a.test', 'complete')).toMatchObject({ specific: 'hidden', generic: 'hidden', later: 'hidden' });
-  await setSites(sw, {}, { mode: 'complete' });
+  // Nothing chosen: Complete.
+  expect(await sw.evaluate(async () => ((await chrome.storage.local.get('settings'))['settings'] as { mode?: string } | undefined)?.mode)).toBeUndefined();
+  expect(await load(page, server, 'site-a.test', 'default')).toMatchObject({ specific: 'hidden', generic: 'hidden', later: 'hidden' });
   expect(await load(page, server, 'site-b.test', 'exception')).toMatchObject({ generic: 'visible' });
-  expect(await load(page, server, 'site-c.test', 'default-complete')).toMatchObject({ generic: 'hidden' });
+  // One site on Standard.
+  await setSites(sw, { 'site-a.test': STANDARD });
+  expect(await load(page, server, 'site-a.test', 'site-standard')).toMatchObject({ specific: 'hidden', generic: 'visible', later: 'visible' });
+  expect(await load(page, server, 'site-c.test', 'other-site')).toMatchObject({ generic: 'hidden' });
+  // Standard chosen as the default, one site on Complete.
+  await setSites(sw, { 'site-a.test': COMPLETE }, { mode: 'standard' });
+  expect(await load(page, server, 'site-c.test', 'default-standard')).toMatchObject({ generic: 'visible', later: 'visible' });
+  expect(await load(page, server, 'site-a.test', 'site-complete')).toMatchObject({ specific: 'hidden', generic: 'hidden', later: 'hidden' });
 });
 
 test('each per-site switch turns off exactly its layer', async ({ context, sw, server }) => {
@@ -65,7 +75,7 @@ test('each per-site switch turns off exactly its layer', async ({ context, sw, s
   expect(await load(page, server, 'site-c.test', 'other')).toMatchObject({ generic: 'hidden', network: 'blocked' });
 });
 
-test('the popup slider sets the site to a preset, and Standard (the default) clears it', async ({ context, sw, server, extensionId }) => {
+test('the popup slider sets the site to a preset, and Complete (the default) clears it', async ({ context, sw, server, extensionId }) => {
   await waitForReconcile(sw);
   const page = await context.newPage();
   const url = server.html('www.site-a.test', '/m3-slider', '<!DOCTYPE html><p>slider</p>');
@@ -74,12 +84,12 @@ test('the popup slider sets the site to a preset, and Standard (the default) cle
   await popup.goto(`chrome-extension://${extensionId}/ui/popup/index.html?tabId=${await tabIdOf(sw, url)}`);
   const slider = popup.getByTestId('mode');
   const stored = () => sw.evaluate(async () => (await chrome.storage.local.get('sites'))['sites'] ?? {});
-  await expect(popup.locator('label[for=mode]')).toHaveText('Filtering on this site: Standard');
+  await expect(popup.locator('label[for=mode]')).toHaveText('Filtering on this site: Complete');
   for (const [value, expected] of [
     ['1', { 'site-a.test': { cosmetic: false, generic: false, scriptlets: false } }],
-    ['3', { 'site-a.test': { cosmetic: true, generic: true, scriptlets: true } }],
+    ['2', { 'site-a.test': STANDARD }],
     ['0', { 'site-a.test': { network: false } }],
-    ['2', {}],
+    ['3', {}],
   ] as const) {
     await slider.fill(value);
     await expect.poll(stored).toEqual(expected);

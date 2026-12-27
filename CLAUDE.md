@@ -145,6 +145,8 @@ After M11 (2026-12-27): type check, 173 unit tests and the Rust tests pass with 
 
 After the new name (2026-12-27): type check, 174 unit tests and the Rust tests pass; end to end 156 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`), then the 2 timing tests alone. New since M11: the cosmetic script sends one stylesheet message at a time (an exception could be lost on a slow computer; `m4c/reveal.spec.ts`).
 
+After Complete as the default mode (2026-12-27, asked for by the owner; DESIGN.md section 8, "Why Complete is the default"): type check, 175 unit tests and the Rust tests pass; end to end 158 passed, 7 skipped (`--project=e2e --fully-parallel --workers=7`, 3.1 minutes; one of them, in `m6/logger.spec.ts`, after it was set to Standard), then the 2 timing tests alone.
+
 The move to Linux:
 - The vendored uBO files arrived with Windows line endings (CRLF), from a Windows git checkout. They were re-vendored at the same commit (`npm run vendor-ubo -- --commit 81f8231aa46a9147121b190c364fb644831f1c19`). The content is unchanged and no file has CRLF line endings now.
 - The cross-browser check on Linux matches Windows (`docs/VERIFIED.md`, "Linux re-check").
