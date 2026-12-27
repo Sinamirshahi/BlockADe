@@ -5,11 +5,17 @@
 export const LIST = {
   BLOCK: 10,
   REDIRECT: 11,
+  /** A redirect with a positive rank (`redirect=name:5`). */
+  REDIRECT_RANKED: 12,
+  /** `@@…$redirect-rule`: blocked, not redirected. */
+  REDIRECT_EXCEPTION: 13,
   EXCEPTION: 20,
   MODIFIER: 25,
   MODIFIER_EXCEPTION: 26,
   IMPORTANT_BLOCK: 30,
   IMPORTANT_REDIRECT: 31,
+  IMPORTANT_REDIRECT_RANKED: 32,
+  IMPORTANT_REDIRECT_EXCEPTION: 33,
 } as const;
 
 export const USER_OFFSET = 100;
@@ -21,6 +27,14 @@ export const USER_OFFSET = 100;
  * User filters get the same step plus USER_OFFSET.
  */
 export const STRICT = 15;
+
+/**
+ * Tracking links (section 23): the redirect to the page that reads the
+ * destination, also for the user's own filters, and the `allow` for a link it
+ * could not read. Below every block and strict blocking: a blocked site is
+ * not left for the site its link names without asking.
+ */
+export const URLSKIP = 9;
 
 /** "Proceed" on the warning page: lets that host's documents load in that tab (session rule). */
 export const STRICT_PROCEED = 117;

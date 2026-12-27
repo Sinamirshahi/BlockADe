@@ -9,18 +9,16 @@
 //    tab says so (`hz:popup`, from cosmetic.js) and is checked the same way.
 // The rules in force are one record in IndexedDB, written by the reconciler.
 
-import { buildText } from '../shared/compiler.ts';
 import { idbGet, idbPut } from '../shared/idb.ts';
 import { getManaged, managedSites } from '../shared/managed.ts';
 import { siteEntry } from '../shared/modes.ts';
-import { CLOSED_KEY, CLOSED_MAX, popupVerdict, sameLink, webHost, type ClosedPopup, type PopupRule } from '../shared/popup.ts';
+import { CLOSED_KEY, CLOSED_MAX, popupVerdict, sameLink, type ClosedPopup, type PopupRule } from '../shared/popup.ts';
 import { getSettings, getSites } from '../shared/storage.ts';
+import { webHost } from '../shared/urlPattern.ts';
 import { hashOf } from './desired.ts';
-import type { BundledUnit } from './lists/compile.ts';
-import type { SubscriptionUnit } from './lists/subscriptions.ts';
 import { PAUSED_KEY } from './pause.ts';
+import { rulesOf, sourcesKey, type Sources } from './ruleSources.ts';
 import { PROCEED_KEY, type Proceed } from './strict.ts';
-import type { UserUnit } from './userfilters.ts';
 
 /** The rules in force, by source: ruleset ids, `user`, `sub-<slot>`. */
 interface PopupRules {
@@ -29,7 +27,7 @@ interface PopupRules {
 }
 
 const UNIT_KEY = 'popup';
-const FORMAT = 1;
+const FORMAT = 2;
 
 // Rebuildable cache of that record. The popup is on screen while the worker
 // decides, so an awake worker must not read thousands of rules again.
@@ -40,26 +38,11 @@ function rulesInForce(): Promise<PopupRules | undefined> {
   return inForce;
 }
 
-async function packagedRules(id: string): Promise<PopupRule[]> {
-  const r = await fetch(chrome.runtime.getURL(`rulesets/popup/${id}.json`)).catch(() => undefined);
-  return r?.ok ? ((await r.json()) as PopupRule[]) : [];
-}
-
-/**
- * For the reconciler: stores the popup rules of the enabled rulesets (an
- * applied update's when there is one), the user's and the subscriptions'.
- * Returns their hash.
- */
-export async function applyPopupRules(on: boolean, enabled: string[], bundled: Map<string, BundledUnit>, user: UserUnit, subs: SubscriptionUnit[]): Promise<string> {
-  const hash = hashOf([FORMAT, on, await buildText(), on ? [enabled.map((id) => [id, bundled.get(id)?.hash ?? null]), user.hash, subs.map((u) => u.hash)] : null]);
+/** For the reconciler: stores the popup rules in force. Returns their hash. */
+export async function applyPopupRules(on: boolean, sources: Sources): Promise<string> {
+  const hash = hashOf([FORMAT, on, on ? await sourcesKey(sources) : null]);
   if ((await rulesInForce())?.hash === hash) return hash;
-  const sets: PopupRules['sets'] = [];
-  if (on) {
-    for (const id of enabled) sets.push({ id, rules: bundled.get(id)?.popup ?? (await packagedRules(id)) });
-    sets.push({ id: 'user', rules: user.popup });
-    for (const u of subs) sets.push({ id: `sub-${u.slot}`, rules: u.popup });
-  }
-  const next: PopupRules = { hash, sets: sets.filter((s) => s.rules.length) };
+  const next: PopupRules = { hash, sets: on ? await rulesOf('popup', sources) : [] };
   await idbPut('listUnits', UNIT_KEY, next);
   inForce = Promise.resolve(next);
   return hash;

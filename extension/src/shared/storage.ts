@@ -32,6 +32,8 @@ export interface Settings {
   strictBlocking?: boolean;
   /** Close pop-up tabs that a `$popup` filter names (section 22); on when absent. */
   popups?: boolean;
+  /** Go straight to the destination of tracking links that a `$urlskip` filter names (section 23); on when absent. */
+  urlskip?: boolean;
   /** Hosts the user asked not to be warned about again. */
   strictExempt?: string[];
   /**

@@ -4,13 +4,14 @@
 
 A Manifest V3 ad and tracker blocker for Chromium-based browsers (Chrome, Edge, Brave). It compiles the filter lists uBlock Origin uses into the browser's own blocking rules and content scripts, so blocking keeps working with the extension's background worker asleep.
 
-**Status: version 0.1.0, every milestone of [docs/ROADMAP.md](docs/ROADMAP.md) built (M0 to M9).** What it does:
+**Status: version 0.1.0, every milestone of [docs/ROADMAP.md](docs/ROADMAP.md) built (M0 to M10).** What it does:
 - **Network blocking** with uBlock filters, EasyList, EasyPrivacy and Peter Lowe's list. Optional: AdGuard URL Tracking, 27 regional lists (the ones for your browser's languages are switched on at install), cookie notices and other annoyances.
 - **YouTube ads.** Video ads and feed ad cards are blocked the way uBlock Origin and uBO Lite do it. Scriptlets remove the ads from the player's data before YouTube reads it, because the ads come from the same servers as the videos, and cosmetic filters hide the ad slots.
 - **Site-specific hiding** of leftover ad boxes (cosmetic filtering), including uBO's procedural filters.
 - **Modes per site:** the popup's slider sets a site to Off, Basic (blocking only), Standard (blocking, hiding and site fixes; the default) or Complete (plus generic hiding rules that apply to every site). The dashboard sets the default for all sites.
 - **Strict blocking:** opening a site that a list blocks as a whole shows a warning page first, with "Open it this time" and "Don't warn me again about this site".
 - **Pop-ups:** a tab that a page opens is closed when a filter list names its address. A link you click yourself stays open, unless it forwards to such an address. The toolbar popup lists what was closed, with "Open it" and "Allow from now on". Popunders (the ad takes over the old tab) are not caught.
+- **Tracking links:** a link that leads through a service such as `google.com/url?q=…` and carries its destination opens at the destination; the service is not asked. If the service is blocked, the warning page says where the link leads and offers to go there. The switch is in the dashboard's Privacy tab. It is not active while the extension is allowed in private windows.
 - **Full Blockade:** a text-only mode. Pages load only their text and layout; images, video, scripts, fonts, frames and third-party background requests are blocked on every site except the ones where blocking is off.
 - **Block element:** right-click anything and choose "Block element…", or use the popup's Block element button: the element is selected, you choose how wide the rule should be (with a live count and a preview), and Hide makes it disappear on that site for good. "Just this once" and the popup's Zap button remove elements until the page reloads. Keyboard shortcuts can be assigned at chrome://extensions/shortcuts.
 - **List updates:** the bundled lists update in the browser, on each list's own schedule (every 8 hours for uBlock's quick fixes, every few days for the rest), or at once with "Update now" in the dashboard's Lists tab. An update is applied as changes on top of the lists built into the extension; "Use the bundled version" takes it back. Updated scriptlets (most YouTube fixes) need "Allow User Scripts" switched on for the extension.
@@ -22,7 +23,7 @@ A Manifest V3 ad and tracker blocker for Chromium-based browsers (Chrome, Edge, 
 - **Tools tab:** the URL tester (what would happen to one request, and which rule decides), the traffic journal (the last 5,000 requests, kept on this computer, off by default), and "Try this list", which checks a list against the journal before you use it.
 - **Show hidden:** the popup's "Show hidden" outlines everything the filters hide on the page and names each filter and its list; "Keep showing on this site" makes an exception, and your own rules can be deleted from there.
 - **Your own filters:** the dashboard's My filters tab takes filters in uBlock Origin's syntax (a uBO "My filters" export imports as it is) and shows for every line whether it is used and why not. The popup lists your rules for the current site, with on/off, delete and undo. Your filters take precedence over every list.
-- **Privacy switches** (dashboard, Privacy tab): remove tracking parameters (utm_source, fbclid, gclid and others) from page addresses; send Global Privacy Control (the `Sec-GPC` header and `navigator.globalPrivacyControl`); block pings and security-policy reports.
+- **Privacy switches** (dashboard, Privacy tab): skip tracking links (above); remove tracking parameters (utm_source, fbclid, gclid and others) from page addresses; send Global Privacy Control (the `Sec-GPC` header and `navigator.globalPrivacyControl`); block pings and security-policy reports.
 - **Pause this tab** (popup): nothing is blocked or hidden in that tab until you resume it or close it.
 - **Profiles and schedules** (Profiles tab): save the lists, the default mode, the privacy switches and your firewall rules for all sites as a profile ("Focus", "Relaxed"), switch between them, and let a schedule switch them on set days and times, also with no window of the extension open.
 - **Backup** (Backup tab): your whole configuration as one file, and import of it or of a uBlock Origin backup (its My filters, My rules and trusted sites). You see what would change before anything is written.
@@ -83,7 +84,7 @@ If you were already on YouTube, reload the tab once after installing.
   - **My filters:** your own filters, with a status for every line.
   - **Firewall:** your firewall rules as text, and import of uBO's "My rules".
   - **Sites:** the default mode, strict blocking, closing pop-ups, and the sites where blocking is off.
-  - **Privacy:** the privacy switches.
+  - **Privacy:** the privacy switches, and skipping tracking links.
   - **Profiles:** profiles and their schedules.
   - **Tools:** the logger, the traffic journal, the URL tester and "Try this list".
   - **Backup:** export and import of your configuration, and of a uBlock Origin backup.
@@ -105,9 +106,10 @@ Then click **Reload** on the extension's card in each browser. The folders keep 
 
 Chromium's Manifest V3 has no programmable request blocking. The BlockADe compiles every filter it can express exactly and reports the rest per list; see each list's numbers in the dashboard. What can't be expressed:
 - filters that depend on the server's IP address or CNAME;
-- `redirect-rule`;
 - regex-based parameter removal;
-- domain lists written as `example.*`.
+- rules that exclude `example.*`.
+
+Two kinds are expressed in part, always narrower than written: `domain=example.*` covers 175 common suffixes, and `redirect-rule` without an address covers the hosts the lists treat specially.
 
 The BlockADe never widens a filter to make it fit.
 

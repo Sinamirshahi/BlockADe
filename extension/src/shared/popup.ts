@@ -4,6 +4,7 @@
 // a page opens a tab.
 
 import { getDomain } from 'tldts';
+import { MAX_URL, under, urlFilterRegex, webHost } from './urlPattern.ts';
 
 export interface PopupRule {
   /** The steps of section 6: 10 block, 20 exception, 30 important; user filters +100. */
@@ -27,44 +28,7 @@ export interface PopupRule {
   src: string;
 }
 
-/** Longest address a pattern is tried on. */
-const MAX_URL = 8_192;
-
-const under = (host: string, d: string): boolean => host === d || (host.length > d.length && host.endsWith(d) && host[host.length - d.length - 1] === '.');
 const site = (host: string): string => getDomain(host, { allowPrivateDomains: true }) ?? host;
-
-/** The hostname of an http(s) address, else ''. */
-export function webHost(url: string | undefined): string {
-  try {
-    const u = new URL(url ?? '');
-    return u.protocol === 'http:' || u.protocol === 'https:' ? u.hostname : '';
-  } catch {
-    return '';
-  }
-}
-
-/** A urlFilter (`||host/path^*`, `|https://…`) as a regular expression. */
-export function urlFilterRegex(filter: string, matchCase = false): RegExp {
-  let body = filter;
-  let head = '';
-  let tail = '';
-  if (body.startsWith('||')) {
-    head = '^[a-z][a-z0-9+.-]*://(?:[^/?#]*[.@])?';
-    body = body.slice(2);
-  } else if (body.startsWith('|')) {
-    head = '^';
-    body = body.slice(1);
-  }
-  if (body.endsWith('|')) {
-    tail = '$';
-    body = body.slice(0, -1);
-  }
-  const source = body
-    .replace(/[.+?${}()|[\]\\/]/g, '\\$&')
-    .replace(/\^/g, '(?:[^A-Za-z0-9_.%-]|$)')
-    .replace(/\*+/g, '.*');
-  return new RegExp(head + source + tail, matchCase ? '' : 'i');
-}
 
 export function popupMatches(r: PopupRule, url: string, from: string): boolean {
   const host = webHost(url);

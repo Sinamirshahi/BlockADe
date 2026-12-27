@@ -45,8 +45,8 @@ pub fn kind_and_scope(line: &str) -> Option<(&'static str, Vec<String>)> {
             if network::hosts_entry(t).is_some() {
                 return Some(("network", Vec::new()));
             }
-            let scope = network::parse(t).map(|f| f.domains.include).unwrap_or_default();
-            Some(("network", scope))
+            let scope = network::parse(t).map(|f| f.domains).unwrap_or_default();
+            Some(("network", scope.include.into_iter().chain(scope.entities.iter().map(|e| format!("{e}.*"))).collect()))
         }
     }
 }
@@ -112,7 +112,7 @@ mod tests {
     fn states_kinds_and_scopes() {
         let text = "! my filters\n\
                     ||ads.example^\n\
-                    ||cdn.example^$image,domain=site-a.example|~sub.site-a.example\n\
+                    ||cdn.example^$image,domain=site-a.example|~sub.site-a.example|site-c.*\n\
                     site-a.example,site-b.*##.promo\n\
                     ~skip.example##.everywhere\n\
                     example.com##+js(set-constant, x, 1)\n\
@@ -129,7 +129,7 @@ mod tests {
             view,
             vec![
                 (2, "network", "ok", vec![]),
-                (3, "network", "ok", vec!["site-a.example".to_string()]),
+                (3, "network", "ok", vec!["site-a.example".to_string(), "site-c.*".to_string()]),
                 (4, "cosmetic", "ok", vec!["site-a.example".to_string(), "site-b.*".to_string()]),
                 (5, "cosmetic", "ok", vec![]),
                 (6, "scriptlet", "pending", vec!["example.com".to_string()]),

@@ -147,9 +147,11 @@ $popup,3p
 ||example.com/a$domain=site.example|~www.site.example
   -> {"action":{"type":"block"},"condition":{"excludedInitiatorDomains":["www.site.example"],"initiatorDomains":["site.example"],"urlFilter":"||example.com/a"},"priority":10}
 ||example.com/a$domain=site.*
-  -> DROP domain-entity-only
+  -> {"action":{"type":"block"},"condition":{"initiatorDomains":["site.ac","site.ae","site.al","… 172 more"],"urlFilter":"||example.com/a"},"priority":10}
+  -> APPROXIMATED entity-expanded (1)
 ||example.com/a$domain=site.example|site2.*
-  -> {"action":{"type":"block"},"condition":{"initiatorDomains":["site.example"],"urlFilter":"||example.com/a"},"priority":10}
+  -> {"action":{"type":"block"},"condition":{"initiatorDomains":["site.example","site2.ac","site2.ae","… 173 more"],"urlFilter":"||example.com/a"},"priority":10}
+  -> APPROXIMATED entity-expanded (1)
 ||example.com/a$domain=~site.*
   -> DROP domain-negated-entity
 ||example.com/a$domain=/site\.example/
@@ -238,7 +240,7 @@ $popup,3p
   -> {"action":{"redirect":{"extensionPath":"/war/noop.txt"},"type":"redirect"},"condition":{"resourceTypes":["xmlhttprequest"],"urlFilter":"||example.com/x"},"priority":11}
 ||example.com/x$script,redirect=noopjs:10
   -> {"action":{"type":"block"},"condition":{"resourceTypes":["script"],"urlFilter":"||example.com/x"},"priority":10}
-  -> {"action":{"redirect":{"extensionPath":"/war/noop.js"},"type":"redirect"},"condition":{"resourceTypes":["script"],"urlFilter":"||example.com/x"},"priority":11}
+  -> {"action":{"redirect":{"extensionPath":"/war/noop.js"},"type":"redirect"},"condition":{"resourceTypes":["script"],"urlFilter":"||example.com/x"},"priority":12}
 ||example.com/x$script,important,redirect=noopjs
   -> {"action":{"type":"block"},"condition":{"resourceTypes":["script"],"urlFilter":"||example.com/x"},"priority":30}
   -> {"action":{"redirect":{"extensionPath":"/war/noop.js"},"type":"redirect"},"condition":{"resourceTypes":["script"],"urlFilter":"||example.com/x"},"priority":31}
@@ -247,9 +249,9 @@ $popup,3p
 ||example.com/x$redirect=unknown-resource.js
   -> DROP redirect-resource-unknown:unknown-resource.js
 ||example.com/x$script,redirect-rule=noopjs
-  -> DROP redirect-rule
+  -> DROP redirect-rule-no-block
 @@||example.com/x$redirect-rule
-  -> DROP redirect-rule
+  -> DROP redirect-rule-no-block
 @@||example.com/x$redirect
   -> DROP redirect-exception
 ||example.com/x$empty
@@ -311,7 +313,17 @@ $removeparam=x*y
 ||example.com^$urltransform=/a/b/
   -> DROP option-unsupported:urltransform
 ||example.com^$urlskip=?url
-  -> DROP option-unsupported:urlskip
+  -> URLSKIP {"to":["example.com"],"steps":["?url"]}
+||example.com/out?$urlskip=?u -base64 +https
+  -> URLSKIP {"urlFilter":"||example.com/out?","steps":["?u","-base64","+https"]}
+/link?*&to=http$doc,urlskip=&1,to=a.example|b.example
+  -> URLSKIP {"to":["a.example","b.example"],"urlFilter":"/link?*&to=http","steps":["&1"]}
+@@||example.com^$urlskip
+  -> URLSKIP {"allow":true,"to":["example.com"]}
+||example.com^$urlskip=what
+  -> DROP urlskip-invalid
+||example.com^$image,urlskip=?url
+  -> DROP urlskip-not-document
 ||example.com^$ipaddress=10.0.0.1
   -> DROP option-unsupported:ipaddress
 ||example.com^$cname

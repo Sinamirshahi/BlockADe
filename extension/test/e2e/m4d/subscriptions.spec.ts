@@ -75,15 +75,15 @@ test('a list larger than the remaining budget is cut at the boundary, and the or
   const dash = await dashboard(context, sw, extensionId);
   await subscribe(dash, big);
   await subscribe(dash, small);
-  await expect.poll(async () => (await subStatus(sw, small))?.counts?.overBudget, { timeout: 30_000 }).toBe(1_100);
+  await expect.poll(async () => (await subStatus(sw, small))?.counts?.overBudget, { timeout: 30_000 }).toBe(1_350);
   expect((await subStatus(sw, big))!.counts!.overBudget).toBe(0);
-  expect((await subRules(sw)).length).toBe(17_900);
+  expect((await subRules(sw)).length).toBe(17_650);
   await expect(dash.locator(`[data-sub="${small}"] [data-testid="sub-over-budget"]`)).toBeVisible();
 
   await dash.locator(`[data-sub="${small}"] [data-testid="sub-up"]`).click();
-  await expect.poll(async () => (await subStatus(sw, big))?.counts?.overBudget, { timeout: 30_000 }).toBe(1_100);
+  await expect.poll(async () => (await subStatus(sw, big))?.counts?.overBudget, { timeout: 30_000 }).toBe(1_350);
   expect((await subStatus(sw, small))!.counts!.overBudget).toBe(0);
-  await expect(dash.getByTestId('planner')).toContainText('Subscribed lists: 17,900');
+  await expect(dash.getByTestId('planner')).toContainText('Subscribed lists: 17,650');
 });
 
 test('an untrusted list loses redirects, CSP, style rules and trusted scriptlets; trusting it converts them', async ({ context, sw, server, extensionId }) => {

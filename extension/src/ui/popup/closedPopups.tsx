@@ -3,7 +3,8 @@
 // and an exception for next time. Shown only when there are any.
 
 import { useEffect, useState } from 'preact/hooks';
-import { CLOSED_KEY, popupException, webHost, type ClosedPopup } from '../../shared/popup.ts';
+import { CLOSED_KEY, popupException, type ClosedPopup } from '../../shared/popup.ts';
+import { webHost } from '../../shared/urlPattern.ts';
 import { loadRulesetIndex, type RulesetIndex } from '../../shared/rulesets.ts';
 import { appendLines, editUserFilters, toolComment } from '../../shared/userFilters.ts';
 import { HelpDot } from '../components/tip.tsx';

@@ -8,11 +8,21 @@ export const GUARANTEED_STATIC_RULES = 30_000;
 
 /** Dynamic rule reservations, allocated in this order (section 6). */
 export const DYNAMIC_RESERVATIONS = {
-  SYSTEM: 100,
+  /** Strict blocking (60), the privacy switches (52), tracking links (200) and a few single rules. */
+  SYSTEM: 350,
   SITE_SWITCHES: 1_000,
   FIREWALL: 2_000,
   USER_FILTERS: 5_000,
 } as const;
+
+/**
+ * Rules for tracking links (section 23), each a regex rule and an unsafe one.
+ * The 242 filters of the core list need 128: a regex has room for two or three.
+ */
+export const URLSKIP_LIMIT = 200;
+
+/** Regex and unsafe rules of the system owners: strict blocking, tracking links, the privacy switches. */
+const SYSTEM_SPECIAL = { REGEX: 60 + URLSKIP_LIMIT, UNSAFE: 120 + URLSKIP_LIMIT } as const;
 
 /** Limits for the user's own filters (DESIGN.md sections 6 and 19.2). */
 export const USER_FILTER_LIMITS = {
@@ -56,8 +66,8 @@ export const UPDATE_SCHEDULE = {
  */
 export const SUBSCRIPTION_LIMITS = {
   RULES: 30_000 - DYNAMIC_RESERVATIONS.SYSTEM - DYNAMIC_RESERVATIONS.SITE_SWITCHES - DYNAMIC_RESERVATIONS.FIREWALL - DYNAMIC_RESERVATIONS.USER_FILTERS - UPDATE_LIMITS.RULES,
-  REGEX: 1_000 - USER_FILTER_LIMITS.REGEX - UPDATE_LIMITS.REGEX,
-  UNSAFE: 5_000 - USER_FILTER_LIMITS.UNSAFE - UPDATE_LIMITS.UNSAFE,
+  REGEX: 1_000 - SYSTEM_SPECIAL.REGEX - USER_FILTER_LIMITS.REGEX - UPDATE_LIMITS.REGEX,
+  UNSAFE: 5_000 - SYSTEM_SPECIAL.UNSAFE - USER_FILTER_LIMITS.UNSAFE - UPDATE_LIMITS.UNSAFE,
   /** Subscription slots (section 6: 16 id ranges of 50,000). */
   SLOTS: 16,
 } as const;

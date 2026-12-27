@@ -1,6 +1,7 @@
 // The check of an opened tab against popup filters (DESIGN.md section 22).
 import { describe, expect, it } from 'vitest';
-import { popupException, popupMatches, popupVerdict, sameLink, urlFilterRegex, webHost, type PopupRule } from '../../src/shared/popup.ts';
+import { popupException, popupMatches, popupVerdict, sameLink, type PopupRule } from '../../src/shared/popup.ts';
+import { urlFilterRegex, webHost } from '../../src/shared/urlPattern.ts';
 
 const rule = (r: Partial<PopupRule>): PopupRule => ({ priority: 10, text: '', src: 't:1', ...r });
 

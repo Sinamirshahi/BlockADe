@@ -1,26 +1,26 @@
 // Privacy tab (DESIGN.md section 11): the privacy switches.
 
 import { useEffect, useState } from 'preact/hooks';
+import { idbGet } from '../../shared/idb.ts';
 import { getManaged, type Managed } from '../../shared/managed.ts';
-import { getSettings, updateSettings, type Privacy } from '../../shared/storage.ts';
+import type { Privacy } from '../../shared/storage.ts';
+import { URLSKIP_UNIT, type UrlSkipRules } from '../../shared/urlskip.ts';
 import { t } from '../i18n.ts';
+import { useSettings } from '../useSettings.ts';
 
 const SWITCHES: (keyof Privacy)[] = ['stripParams', 'gpc', 'blockPings'];
 
 export function PrivacyTab({ version }: { version: number }) {
-  const [privacy, setPrivacy] = useState<Privacy>({});
+  const [settings, change] = useSettings(version);
+  const privacy = settings.privacy ?? {};
   const [managed, setManaged] = useState<Managed>({});
+  const [skipLeft, setSkipLeft] = useState(0);
+  const [privateWindows, setPrivateWindows] = useState(false);
   useEffect(() => {
-    void getSettings().then((s) => setPrivacy(s.privacy ?? {}));
+    void idbGet<UrlSkipRules>('listUnits', URLSKIP_UNIT).then((r) => setSkipLeft(r?.left ?? 0), () => undefined);
+    void chrome.extension.isAllowedIncognitoAccess().then(setPrivateWindows);
     void getManaged().then(setManaged);
   }, [version]);
-
-  // Shown at once; storage follows (a controlled checkbox would otherwise flip back until it does).
-  const toggle = (k: keyof Privacy, on: boolean) => {
-    const next = { ...privacy, [k]: on };
-    setPrivacy(next);
-    void getSettings().then((s) => updateSettings({ privacy: { ...(s.privacy ?? {}), [k]: on } }));
-  };
 
   return (
     <section class="card" data-testid="privacy-tab">
@@ -31,7 +31,7 @@ export function PrivacyTab({ version }: { version: number }) {
         const on = locked ? managed.privacy![k]! : privacy[k] === true;
         return (
           <label key={k} class="switch-row">
-            <input type="checkbox" data-testid={`privacy-${k}`} checked={on} disabled={locked} onChange={(e) => toggle(k, (e.target as HTMLInputElement).checked)} />
+            <input type="checkbox" data-testid={`privacy-${k}`} checked={on} disabled={locked} onChange={(e) => change({ privacy: { ...privacy, [k]: (e.target as HTMLInputElement).checked } })} />
             <span>
               <strong>{t(`privacy_${k}`)}</strong>
               <br />
@@ -41,6 +41,28 @@ export function PrivacyTab({ version }: { version: number }) {
           </label>
         );
       })}
+      <label class="switch-row">
+        <input
+          type="checkbox"
+          data-testid="urlskip"
+          checked={settings.urlskip !== false}
+          onChange={(e) => change({ urlskip: (e.target as HTMLInputElement).checked })}
+        />
+        <span>
+          <strong>{t('privacy_urlskip')}</strong>
+          <br />
+          <span class="muted">
+            {t('privacyHelp_urlskip')}
+            {skipLeft > 0 && ` ${t('urlskipLeft', skipLeft)}`}
+          </span>
+          {privateWindows && (
+            <strong data-testid="urlskip-private">
+              <br />
+              {t('urlskipPrivate')}
+            </strong>
+          )}
+        </span>
+      </label>
     </section>
   );
 }

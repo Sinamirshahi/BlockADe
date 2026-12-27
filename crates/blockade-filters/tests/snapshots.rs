@@ -162,6 +162,11 @@ const FILTERS: &[&str] = &[
     "||example.com^$replace=/ads/xx/",
     "||example.com^$urltransform=/a/b/",
     "||example.com^$urlskip=?url",
+    "||example.com/out?$urlskip=?u -base64 +https",
+    "/link?*&to=http$doc,urlskip=&1,to=a.example|b.example",
+    "@@||example.com^$urlskip",
+    "||example.com^$urlskip=what",
+    "||example.com^$image,urlskip=?url",
     "||example.com^$ipaddress=10.0.0.1",
     "||example.com^$cname",
     "||example.com^$genericblock",
@@ -221,6 +226,17 @@ const FILTERS: &[&str] = &[
     "*$websocket,3p",
 ];
 
+/// An expanded entity is 175 names: the first three are enough here.
+fn shorten(condition: &mut serde_json::Value) {
+    for list in condition.as_object_mut().unwrap().values_mut().filter_map(|v| v.as_array_mut()) {
+        let n = list.len();
+        if n > 20 {
+            list.truncate(3);
+            list.push(format!("… {} more", n - 3).into());
+        }
+    }
+}
+
 #[test]
 fn filter_snapshots() {
     assert!(FILTERS.len() >= 150, "the snapshot must cover at least 150 filters (has {})", FILTERS.len());
@@ -232,6 +248,7 @@ fn filter_snapshots() {
         for r in &u.dnr {
             let mut v = serde_json::to_value(r).unwrap();
             v.as_object_mut().unwrap().remove("id");
+            shorten(&mut v["condition"]);
             out.push_str(&format!("  -> {}\n", serde_json::to_string(&v).unwrap()));
         }
         let strip_src = |mut v: serde_json::Value| {
@@ -250,6 +267,9 @@ fn filter_snapshots() {
         for p in &u.content.popup {
             out.push_str(&format!("  -> POPUP {}\n", serde_json::to_string(&p.rule).unwrap()));
         }
+        for s in &u.content.urlskip {
+            out.push_str(&format!("  -> URLSKIP {}\n", serde_json::to_string(&s.rule).unwrap()));
+        }
         for d in &u.report.dropped {
             out.push_str(&format!("  -> DROP {}\n", d.reason));
         }
@@ -259,7 +279,7 @@ fn filter_snapshots() {
         for (k, n) in &u.report.approximated {
             out.push_str(&format!("  -> APPROXIMATED {k} ({n})\n"));
         }
-        let has_content = !u.content.hide.is_empty() || !u.content.scriptlets.is_empty() || !u.content.cosmetic_off.is_empty() || !u.content.popup.is_empty();
+        let has_content = !u.content.hide.is_empty() || !u.content.scriptlets.is_empty() || !u.content.cosmetic_off.is_empty() || !u.content.popup.is_empty() || !u.content.urlskip.is_empty();
         if u.dnr.is_empty() && u.report.dropped.is_empty() && u.report.pending.is_empty() && !has_content {
             out.push_str("  -> (nothing)\n");
         }

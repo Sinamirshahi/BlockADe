@@ -127,7 +127,7 @@ fn unsupported_types_and_options_are_dropped() {
     assert_eq!(dropped("||x.example^$inline-script"), "type-unsupported-only");
     assert_eq!(dropped("||x.example^$~popup"), "option-unsupported:~popup");
     assert_eq!(one("||x.example/a$script,popup")["condition"]["resourceTypes"], json!(["script"]));
-    for opt in ["strict1p", "strict3p", "genericblock", "cname", "replace=/a/b/", "urltransform=/a/b/", "urlskip=?url", "ipaddress=1.2.3.4", "sitekey=abc"] {
+    for opt in ["strict1p", "strict3p", "genericblock", "cname", "replace=/a/b/", "urltransform=/a/b/", "ipaddress=1.2.3.4", "sitekey=abc"] {
         let name = opt.split('=').next().unwrap();
         assert_eq!(dropped(&format!("||x.example^${opt}")), format!("option-unsupported:{name}"), "{opt}");
     }
@@ -145,9 +145,17 @@ fn domain_option() {
 }
 
 #[test]
-fn entities_cannot_be_expressed() {
-    assert_eq!(one("||x.example/a$domain=a.example|b.*")["condition"]["initiatorDomains"], json!(["a.example"]));
-    assert_eq!(dropped("||x.example/a$domain=b.*"), "domain-entity-only");
+fn entities_are_expanded() {
+    let u = compile_text("||x.example/a$domain=a.example|b.*");
+    let d = u.dnr[0].condition.initiator_domains.clone().unwrap();
+    assert_eq!(d.len(), 1 + blockade_filters::entities::SUFFIXES.len());
+    assert!(d.windows(2).all(|w| w[0] < w[1]), "sorted, without duplicates");
+    for host in ["a.example", "b.com", "b.co.uk", "b.de"] {
+        assert!(d.iter().any(|x| x == host), "{host}");
+    }
+    assert_eq!(u.report.approximated.get("entity-expanded"), Some(&1));
+    assert_eq!(one("*$script,to=b.*,domain=s.example")["condition"]["requestDomains"].as_array().unwrap().len(), blockade_filters::entities::SUFFIXES.len());
+    // "Everywhere except these" with some of the names missing would apply too widely.
     assert_eq!(dropped("||x.example/a$domain=~b.*"), "domain-negated-entity");
     assert_eq!(dropped("||x.example/a$domain=/re/"), "domain-regex");
 }
@@ -228,9 +236,73 @@ fn redirect_blocks_and_redirects_compatible_types() {
 #[test]
 fn redirect_drops() {
     assert_eq!(dropped("||x.example/p$redirect=nonexistent.js"), "redirect-resource-unknown:nonexistent.js");
-    assert_eq!(dropped("||x.example/p$redirect-rule=noopjs"), "redirect-rule");
-    assert_eq!(dropped("@@||x.example/p$redirect-rule"), "redirect-rule");
+    assert_eq!(dropped("||x.example/p$redirect-rule=noopjs"), "redirect-rule-no-block");
+    assert_eq!(dropped("||x.example/p$redirect-rule=nonexistent.js"), "redirect-resource-unknown:nonexistent.js");
+    assert_eq!(dropped("@@||x.example/p$redirect-rule"), "redirect-rule-no-block");
     assert_eq!(dropped("@@||x.example/p$redirect"), "redirect-exception");
+}
+
+/// `redirect-rule` (DESIGN.md section 5): only what the same lists block is redirected.
+#[test]
+fn redirect_rule_combines_with_the_blocks() {
+    let redirects = |text: &str| -> Vec<(u32, serde_json::Value)> {
+        let u = compile_text(text);
+        assert!(u.report.dropped.is_empty(), "{:?}", u.report.dropped);
+        u.dnr.iter().filter(|r| r.action.kind == blockade_dnr::ActionType::Redirect).map(|r| (r.priority, serde_json::to_value(&r.condition).unwrap())).collect()
+    };
+    // The host is blocked: its script is replaced, one step above the block.
+    assert_eq!(
+        redirects("||ads.example^\n||ads.example/tag.js$script,redirect-rule=noopjs"),
+        [(11, json!({"urlFilter":"||ads.example/tag.js","requestDomains":["ads.example"],"resourceTypes":["script"]}))]
+    );
+    // Only the third-party requests are blocked, so only they are redirected.
+    assert_eq!(redirects("||ads.example^$3p\n||ads.example/tag.js$script,redirect-rule=noopjs")[0].1["domainType"], "thirdParty");
+    // The block covers one path, the filter the whole host: the narrower of the two.
+    assert_eq!(
+        redirects("||ads.example/js/$script\n||ads.example^$script,redirect-rule=noopjs"),
+        [(11, json!({"urlFilter":"||ads.example/js/","requestDomains":["ads.example"],"resourceTypes":["script"]}))]
+    );
+    // Above an important block, and with a rank.
+    assert_eq!(redirects("||ads.example^$important\n||ads.example/tag.js$script,redirect-rule=noopjs")[0].0, 31);
+    assert_eq!(redirects("||ads.example^\n||ads.example/tag.js$script,redirect-rule=noopjs:5")[0].0, 12);
+    // Another host's block is no reason, nor is a block of other types.
+    for block in ["||other.example^", "||ads.example^$image"] {
+        let u = compile_text(&format!("{block}\n||ads.example/tag.js$script,redirect-rule=noopjs"));
+        assert_eq!(u.report.dropped[0].reason, "redirect-rule-no-block", "{block}");
+        assert_eq!(u.dnr.len(), 1);
+    }
+    // Without an address: the blocked hosts that the lists name in an exception or a redirect.
+    let u = compile_text("||ads.example^\n||plain.example^\n@@||ads.example/ok$image\n*$script,redirect-rule=noopjs,domain=site.example");
+    let r = u.dnr.iter().find(|r| r.priority == 11).unwrap();
+    assert_eq!(serde_json::to_value(&r.condition).unwrap(), json!({"requestDomains":["ads.example"],"initiatorDomains":["site.example"],"resourceTypes":["script"]}));
+    assert_eq!(u.report.approximated.get("redirect-rule-known-hosts"), Some(&1));
+}
+
+#[test]
+fn redirect_rule_exceptions_block_instead() {
+    let u = compile_text("||ads.example^\n||ads.example/tag.js$script,redirect-rule=noopjs\n@@||ads.example/tag.js$script,redirect-rule,domain=site.example");
+    let r = u.dnr.iter().find(|r| r.priority == 13).unwrap();
+    assert_eq!(r.action.kind, blockade_dnr::ActionType::Block);
+    assert_eq!(r.condition.initiator_domains.as_deref(), Some(&["site.example".to_string()][..]));
+}
+
+#[test]
+fn redirect_rule_needs_a_trusted_source() {
+    let u = compile_with("||ads.example^\n||ads.example/tag.js$script,redirect-rule=noopjs", &CompileOptions { trusted: false, ..options() });
+    assert_eq!(u.report.dropped[0].reason, "untrusted:redirect");
+    assert_eq!(u.dnr.len(), 1);
+}
+
+/// `$urlskip` (DESIGN.md section 23): content data for the worker, not a network rule.
+#[test]
+fn urlskip_filters_become_link_rules() {
+    let u = compile_text("||go.example/out?$urlskip=?url\n||go.example/out?$urlskip=?url\n||x.example/*^u=$urlskip=?u -blocked\n@@||safe.example^$urlskip\n||y.example/z$urlskip=nonsense");
+    assert!(u.dnr.is_empty());
+    let got: Vec<(&str, bool, &[String])> = u.content.urlskip.iter().map(|s| (s.src.as_str(), s.rule.allow, s.rule.steps.as_slice())).collect();
+    assert_eq!(got, [("t:1", false, &["?url".to_string()][..]), ("t:3", false, &["?u".to_string()][..]), ("t:4", true, &[][..])]);
+    assert_eq!(u.report.urlskip_out, 3, "the same rule is kept once");
+    assert_eq!(u.report.approximated.get("urlskip-blocked"), Some(&1));
+    assert_eq!(u.report.dropped[0].reason, "urlskip-invalid");
 }
 
 #[test]

@@ -231,6 +231,7 @@ export class Resolver {
           'list-fetch': t('logListFetch'),
           strict: t('logStrict'),
           privacy: t('logPrivacy'),
+          urlskip: t('logUrlSkip'),
           tab: t('logTabOverride'),
           doctor: t('logDoctor'),
           proceed: t('logProceed'),

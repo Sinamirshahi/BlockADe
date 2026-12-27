@@ -185,6 +185,9 @@
   "reasonInactive": {
     "message": "inside an !#if block that does not apply here"
   },
+  "reasonNoBlock": {
+    "message": "not used: redirect-rule replaces only what a filter of yours blocks, and none of them blocks this address. Write redirect= to block and replace it"
+  },
   "reasonOther": {
     "message": "not used: $1"
   },
@@ -1516,5 +1519,29 @@
   },
   "tipClosedPopups": {
     "message": "Tabs this page tried to open, closed because a filter names them. Open it loads the page once. Allow from now on adds an exception to My filters. A link you click yourself stays open, unless it forwards to such an address."
+  },
+  "strictLeads": {
+    "message": "This link leads to: $1"
+  },
+  "strictSkip": {
+    "message": "Go straight to $1"
+  },
+  "skipFailed": {
+    "message": "The BlockADe could not open this link. Reload this page to try again."
+  },
+  "logUrlSkip": {
+    "message": "Tracking links"
+  },
+  "privacy_urlskip": {
+    "message": "Skip tracking links"
+  },
+  "privacyHelp_urlskip": {
+    "message": "Some links lead through a tracking or shortening service and carry their destination in the address. This goes straight to the destination, so the service does not see the visit. The lists say which links these are."
+  },
+  "urlskipLeft": {
+    "message": "Link filters not in use because the browser refuses their pattern or has no room for them: $1."
+  },
+  "urlskipPrivate": {
+    "message": "Not active now, because The BlockADe is allowed in private windows: the browser would show an error there instead of the page. To use this, turn that permission off on the extension's browser page."
   }
 }

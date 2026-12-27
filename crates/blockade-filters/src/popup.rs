@@ -95,7 +95,7 @@ pub fn convert_popup(f: &NetworkFilter, o: &ConvertOptions) -> Result<Option<Pop
 
 /// The `regex` crate has no lookaround, JavaScript has: with each lookaround
 /// group read as a plain group, the rest of the syntax is checked.
-fn valid_js_regex(r: &str) -> bool {
+pub(crate) fn valid_js_regex(r: &str) -> bool {
     let plain = r.replace("(?<=", "(?:").replace("(?<!", "(?:").replace("(?=", "(?:").replace("(?!", "(?:");
     regex::Regex::new(&plain).is_ok()
 }
@@ -129,7 +129,7 @@ mod tests {
     fn refused() {
         let why = |l: &str| conv(l, true).unwrap_err();
         assert_eq!(why("$popup,3p"), "pattern-too-broad");
-        assert_eq!(why("||a.example^$popup,domain=b.*"), "domain-entity-only");
+        assert_eq!(why("||a.example^$popup,domain=~b.*"), "domain-negated-entity");
         assert_eq!(why("||a.example^$popup,method=post"), "popup-condition-unsupported");
         assert_eq!(why("||a.example^$popup,redirect=noopjs"), "popup-modifier");
         assert_eq!(why("/a(b/$popup"), "regex-invalid");

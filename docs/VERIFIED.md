@@ -532,6 +532,26 @@ For DESIGN.md section 22. **Probe:** `node scripts/m9/popup-probe.mjs` loads a t
 - **The lists of 2026-12-22:** core has 4,212 popup rules (64 exceptions, 25 with a regex, 181 that depend on the opener), all rulesets together 6,207. Core's dropped filters went from 4,611 to 1,767; its 20,915 network rules did not change. Every popup regex is valid JavaScript.
 - **uBO Lite** (gorhill/uBlock at commit 62555e27, 2026-12-25, `platform/mv3/extension/js/scripting/prevent-popup.js`, read, not run): a content script at `document_start` compares the page's own address with the lists and calls `self.close()`. It sees the final address only, and its ruleset build leaves out popup filters with `domain=`, `3p` or `1p`.
 
+## Link skipping (2026-12-27)
+
+For DESIGN.md section 23. **Probe:** `node scripts/m10/skip-probe.mjs` loads a throwaway extension into Playwright's Chromium 159 on Fedora Linux 43 that redirects navigations to a page of its own, which goes on to the address inside the link.
+
+| # | Question | Observed |
+|---|----------|----------|
+| 1 | Does a `regexSubstitution` with `\0` in the fragment pass the whole address on? | Yes, with the link's own fragment. `urlFilter` and `regexFilter` are matched against the address with its fragment too. |
+| 2 | Is the service asked? | No. |
+| 3 | What does the destination get when the extension's page goes on by itself? | The site's `SameSite=Strict` cookies: the browser treats the navigation as the extension's, which has access to the site. |
+| 4 | The same through a page in the manifest's `sandbox`? | Only `Lax` cookies and no referrer, like a link from another site. That page has no extension APIs, and its origin is `null`. |
+| 5 | Where does Back lead? | To the page with the link, when both steps use `location.replace`. |
+| 6 | Typed addresses, `target=_blank` | Both work. |
+| 7 | A session `allow` with `tabIds` at the redirect's own priority | It wins in that tab and nowhere else. |
+| 8 | Private windows, with the extension allowed there | The redirect ends in an error: the browser opens no extension pages in a private window ("spanning" mode). Strict blocking's warning page has the same limit; the site stays blocked. |
+| 9 | Do dynamic and session rules have a regex quota each? | No, they share the 1,000. |
+
+- **How many filters fit in one regex:** two or three; the 2 KB limit is reached at about 113 literal characters. Core's 242 filters need 128 rules.
+- **Live** (`node scripts/m10/check-links.mjs dist-test`, 2026-12-27): links by YouTube, Google, DuckDuckGo, Bing (base64), Outlook Safe Links and a mail service ended on the destination after 112 to 141 ms, and none of the services was asked. A link through a blocked service showed the warning page. As a control, a YouTube address that is no tracking link was asked for as usual.
+- **A measurement that was wrong at first:** Playwright reports the browser's internal redirect as a response of the service. Only responses with a server address count.
+
 ## Testing notes for later milestones
 
 - URLs in the e2e suite carry a port (`http://ads.test:PORT/…`), so `||ads.test/path` never matches. Use `requestDomains` (or `||ads.test^`) plus a separate path filter.
@@ -546,4 +566,4 @@ For DESIGN.md section 22. **Probe:** `node scripts/m9/popup-probe.mjs` loads a t
 - A test that checks the worker is not woken must load a page on a host no hiding filter names (`quiet.test`): on `site-a.test` the cosmetic script sends `hz:insertCSS`, which wakes the worker.
 - `^` is not a separator before `.`: `||ads.test^*/hzt/content-net^` matches `/hzt/content-net?t=1`, not `/hzt/content-net.gif`.
 - Timing tests go in `*.timing.spec.ts`; the Playwright project `timing` runs them after the rest, alone.
-- The suite can run faster on a machine with many cores: `npx playwright test --project=e2e --fully-parallel --workers=5` takes 3.5 minutes instead of 8, then `--project=timing --no-deps` alone. With 5 browsers two older tests each failed once in three full runs and passed when repeated: `m7/doctor.spec.ts` "cancelling…" (29 matched rules counted instead of 30 right after a reload; cause not found, 21 repeats passed) and `m4b/tools.spec.ts` "the right-click item…" (the checkbox in My filters shows the old value for a moment when it is switched twice quickly). With 3 browsers the whole suite passed.
+- The suite can run faster on a machine with many cores: `npx playwright test --project=e2e --fully-parallel --workers=5` takes 3.5 minutes instead of 8, then `--project=timing --no-deps` alone. With 5 browsers one older test failed once in three full runs and passed when repeated: `m7/doctor.spec.ts` "cancelling…" (29 matched rules counted instead of 30 right after a reload; cause not found, 21 repeats passed). With 3 browsers the whole suite passed.

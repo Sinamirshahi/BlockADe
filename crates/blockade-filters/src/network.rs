@@ -23,26 +23,29 @@ pub enum Party {
     Third,
 }
 
-/// A `domain=` / `to=` list. Entities (`example.*`) cannot be expressed in
-/// declarativeNetRequest; they are counted, not stored.
+/// A `domain=` / `to=` list. Entities (`example.*`) are kept apart, without
+/// the `.*`: `convert` turns them into domain names (`entities.rs`).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct DomainList {
     pub include: Vec<String>,
     pub exclude: Vec<String>,
-    pub include_entities: usize,
+    pub entities: Vec<String>,
     pub exclude_entities: usize,
 }
 
 impl DomainList {
     pub fn is_empty(&self) -> bool {
-        self.include.is_empty() && self.exclude.is_empty() && self.include_entities == 0 && self.exclude_entities == 0
+        self.include.is_empty() && self.exclude.is_empty() && self.entities.is_empty() && self.exclude_entities == 0
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Modifier {
     Redirect(String),
-    RedirectRule(String),
+    /// "Redirect it if something else blocks it"; None only in an exception (`redirect_rule.rs`).
+    RedirectRule(Option<String>),
+    /// The steps that get the real address out of a tracking link (`urlskip.rs`).
+    UrlSkip(Option<String>),
     RemoveParam(Option<String>),
     Csp(Option<String>),
     Permissions(String),
@@ -118,7 +121,7 @@ pub fn parse(line: &str) -> Result<NetworkFilter, String> {
 
     let mut unsupported_types = 0usize;
     if let Some(opts) = opts {
-        for raw in split_unescaped(opts, ',') {
+        for raw in split_option_list(opts) {
             let raw = raw.trim();
             if raw.is_empty() {
                 continue;
@@ -215,6 +218,23 @@ fn split_unescaped(s: &str, sep: char) -> Vec<String> {
     out
 }
 
+/// The options of a filter. A regular expression in `urlskip=` may hold a
+/// comma (`{0,2}`): there, a comma ends the option only before something that
+/// looks like another option, as in uBlock Origin.
+fn split_option_list(opts: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for piece in split_unescaped(opts, ',') {
+        match out.last_mut() {
+            Some(last) if last.trim_start().starts_with("urlskip=/") && !looks_like_options(&piece) => {
+                last.push(',');
+                last.push_str(&piece);
+            }
+            _ => out.push(piece),
+        }
+    }
+    out
+}
+
 fn type_option(name: &str) -> Option<ResourceType> {
     Some(match name {
         "script" => ResourceType::Script,
@@ -304,7 +324,7 @@ fn parse_option(raw: &str, f: &mut NetworkFilter, unsupported_types: &mut usize)
         "denyallow" => {
             no_neg()?;
             let list = parse_domains(value.ok_or("denyallow-empty")?)?;
-            if !list.exclude.is_empty() || list.exclude_entities > 0 || list.include_entities > 0 {
+            if !list.exclude.is_empty() || list.exclude_entities > 0 || !list.entities.is_empty() {
                 return Err("denyallow-invalid".into());
             }
             f.denyallow = list.include;
@@ -361,8 +381,19 @@ fn parse_option(raw: &str, f: &mut NetworkFilter, unsupported_types: &mut usize)
         }
         "redirect-rule" => {
             no_neg()?;
-            // "Redirect only if something else blocks it" has no declarativeNetRequest form.
-            return Err("redirect-rule".into());
+            let v = value.filter(|v| !v.is_empty());
+            if v.is_none() && !f.exception {
+                return Err("redirect-empty".into());
+            }
+            set_modifier(f, Modifier::RedirectRule(v.map(str::to_string)))?;
+        }
+        "urlskip" => {
+            no_neg()?;
+            let v = value.map(str::trim).filter(|v| !v.is_empty());
+            if v.is_none() && !f.exception {
+                return Err("urlskip-invalid".into());
+            }
+            set_modifier(f, Modifier::UrlSkip(v.map(str::to_string)))?;
         }
         "empty" => {
             no_neg()?;
@@ -417,7 +448,11 @@ pub fn parse_domains(value: &str) -> Result<DomainList, String> {
             if base.is_empty() {
                 return Err("domain-invalid".into());
             }
-            if neg { list.exclude_entities += 1 } else { list.include_entities += 1 }
+            if neg {
+                list.exclude_entities += 1;
+            } else {
+                push_sorted(&mut list.entities, to_ascii_host(base).ok_or("domain-invalid")?);
+            }
             continue;
         }
         let d = to_ascii_host(d).ok_or("domain-invalid")?;
@@ -572,7 +607,7 @@ mod tests {
         let d = parse_domains("a.com|~b.a.com|c.*|~d.*|~[::1]").unwrap();
         assert_eq!(d.include, ["a.com"]);
         assert_eq!(d.exclude, ["[::1]", "b.a.com"]);
-        assert_eq!((d.include_entities, d.exclude_entities), (1, 1));
+        assert_eq!((d.entities.len(), d.exclude_entities), (1, 1));
         assert!(parse_domains("/re/").is_err());
     }
 

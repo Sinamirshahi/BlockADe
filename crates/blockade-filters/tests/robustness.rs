@@ -14,7 +14,7 @@ fn filter_like() -> impl Strategy<Value = String> {
     let opt = prop::sample::select(vec![
         "script", "~image", "3p", "1p", "important", "match-case", "document", "all", "popup", "badfilter",
         "domain=a.com|~b.a.com", "domain=x.*", "to=c.com", "denyallow=d.com", "method=post|~get", "header=via:1.1",
-        "redirect=noopjs", "redirect=1x1.gif:5", "redirect-rule=noopjs", "removeparam", "removeparam=utm", "removeparam=/x/",
+        "redirect=noopjs", "redirect=1x1.gif:5", "redirect-rule=noopjs", "redirect-rule=noopjs:3", "redirect-rule", "to=y.*", "urlskip=?url", "urlskip=/(a|b/ +https", "removeparam", "removeparam=utm", "removeparam=/x/",
         "csp=script-src 'none'", "permissions=a=()|b=()", "generichide", "elemhide", "xhr", "frame", "css", "", "~", "=", "domain=",
     ]);
     let opts = prop::collection::vec(opt, 0..5).prop_map(|v| if v.is_empty() { String::new() } else { format!("${}", v.join(",")) });

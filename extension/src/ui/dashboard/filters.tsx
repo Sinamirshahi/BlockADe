@@ -5,10 +5,11 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { USER_FILTER_LIMITS } from '../../shared/budgets.ts';
 import { compileLists, loadResources, type CompileResult } from '../../shared/compiler.ts';
-import { getSettings, getUserFilters, getUserFiltersStatus, updateSettings, type LineInfo, type LineState, type ReconcilerStatus, type UserFiltersStatus } from '../../shared/storage.ts';
+import { getUserFilters, getUserFiltersStatus, type LineInfo, type LineState, type ReconcilerStatus, type UserFiltersStatus } from '../../shared/storage.ts';
 import { editUserFilters, sha256Hex, UserFiltersChanged } from '../../shared/userFilters.ts';
 import { userCompileOptions } from '../../sw/userfilters.ts';
 import { num, t } from '../i18n.ts';
+import { useSettings } from '../useSettings.ts';
 
 const MARK: Record<LineState, string> = { ok: '', dropped: '!', 'over-budget': '!', pending: '…', off: '○' };
 
@@ -18,6 +19,7 @@ export function reasonText(reason: string | undefined): string {
   if (reason === 'needs-user-scripts') return t('reasonNeedsUserScripts');
   if (reason.endsWith('over-budget')) return t('reasonOverBudget');
   if (reason === 'preprocessor-inactive') return t('reasonInactive');
+  if (reason === 'redirect-rule-no-block') return t('reasonNoBlock');
   return t('reasonOther', reason);
 }
 
@@ -28,7 +30,7 @@ export function MyFilters({ version }: { version: number }) {
   const [status, setStatus] = useState<UserFiltersStatus | undefined>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | undefined>();
-  const [menu, setMenu] = useState(true);
+  const [settings, change] = useSettings(version);
   const editor = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLPreElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -44,7 +46,6 @@ export function MyFilters({ version }: { version: number }) {
         return { text: cur, hash };
       });
       setStatus(await getUserFiltersStatus());
-      setMenu((await getSettings()).contextMenu !== false);
     })();
   }, [version]);
 
@@ -175,11 +176,7 @@ export function MyFilters({ version }: { version: number }) {
         </p>
       )}
       <label class="setting">
-        <input type="checkbox" data-testid="setting-context-menu" checked={menu} onChange={(e) => {
-            const v = (e.target as HTMLInputElement).checked;
-            setMenu(v);
-            void updateSettings({ contextMenu: v });
-          }} />
+        <input type="checkbox" data-testid="setting-context-menu" checked={settings.contextMenu !== false} onChange={(e) => change({ contextMenu: (e.target as HTMLInputElement).checked })} />
         <span>{t('filtersContextMenu')}</span>
       </label>
       {problems.length > 0 && (

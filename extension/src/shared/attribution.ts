@@ -27,6 +27,7 @@ export type Owner =
   | { kind: 'list-fetch'; ruleId: number }
   | { kind: 'strict'; ruleId: number }
   | { kind: 'privacy'; ruleId: number }
+  | { kind: 'urlskip'; ruleId: number }
   | { kind: 'tab'; ruleId: number }
   | { kind: 'doctor'; ruleId: number }
   | { kind: 'proceed'; ruleId: number }
@@ -41,6 +42,7 @@ export function ownerOf(ruleset: string, ruleId: number): Owner {
     if (inRange(ruleId, SESSION.TAB_OVERRIDES)) return { kind: 'tab', ruleId };
     if (inRange(ruleId, SESSION.DOCTOR)) return { kind: 'doctor', ruleId };
     if (inRange(ruleId, SESSION.STRICT_PROCEED)) return { kind: 'proceed', ruleId };
+    if (inRange(ruleId, SESSION.URLSKIP_PASS)) return { kind: 'urlskip', ruleId };
     return { kind: 'unknown', ruleset, ruleId };
   }
   if (ruleset !== DYNAMIC_RULESET) return { kind: 'static', ruleset, ruleId };
@@ -48,6 +50,7 @@ export function ownerOf(ruleset: string, ruleId: number): Owner {
   if (inRange(ruleId, SYSTEM_RULES.LIST_FETCH)) return { kind: 'list-fetch', ruleId };
   if (inRange(ruleId, SYSTEM_RULES.STRICT)) return { kind: 'strict', ruleId };
   if (inRange(ruleId, SYSTEM_RULES.PRIVACY)) return { kind: 'privacy', ruleId };
+  if (inRange(ruleId, SYSTEM_RULES.URLSKIP)) return { kind: 'urlskip', ruleId };
   if (inRange(ruleId, DYNAMIC.SITE_SWITCHES)) return { kind: 'site', ruleId };
   if (inRange(ruleId, DYNAMIC.FIREWALL)) return { kind: 'firewall', ruleId };
   if (inRange(ruleId, DYNAMIC.USER_FILTERS)) return { kind: 'user', ruleId };

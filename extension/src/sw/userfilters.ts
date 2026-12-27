@@ -9,6 +9,7 @@ import { compileLists, compilerVersion, loadResources, type CompileOptions, type
 import { idbGet, idbPut } from '../shared/idb.ts';
 import { DYNAMIC } from '../shared/ids.ts';
 import type { PopupRule } from '../shared/popup.ts';
+import type { UrlSkipRule } from '../shared/urlskip.ts';
 import { USER_OFFSET } from '../shared/priorities.ts';
 import { runtimeCosmetic, type Part } from '../shared/runtimeCosmetic.ts';
 import { getUserFilters, getUserFiltersStatus, KEYS, type LineInfo, type UserFiltersStatus } from '../shared/storage.ts';
@@ -24,11 +25,12 @@ export interface UserUnit {
   cs: Record<string, Part>;
   scriptlets: ScriptletFilter[];
   popup: PopupRule[];
+  urlskip: UrlSkipRule[];
   status: UserFiltersStatus;
 }
 
 const UNIT_KEY = 'user';
-const FORMAT = 2;
+const FORMAT = 3;
 
 export function userCompileOptions(resources: Resource[], rejectedRegex: Record<string, string>): CompileOptions {
   return {
@@ -103,7 +105,7 @@ export async function ensureUserUnit(): Promise<UserUnit> {
   }
   let unit: UserUnit;
   if (!text.trim()) {
-    unit = { hash, dnr: [], map: [], cs: {}, scriptlets: [], popup: [], status: statusOf(hash, textHash, { dnr: [], lines: [] }) };
+    unit = { hash, dnr: [], map: [], cs: {}, scriptlets: [], popup: [], urlskip: [], status: statusOf(hash, textHash, { dnr: [], lines: [] }) };
   } else {
     const resources = await loadResources();
     let result = await compileLists([{ id: 'user', text }], userCompileOptions(resources, {}));
@@ -134,6 +136,7 @@ export async function ensureUserUnit(): Promise<UserUnit> {
       cs: runtimeCosmetic(result.content.hide, result.content.cosmeticOff),
       scriptlets: result.content.scriptlets,
       popup: result.content.popup,
+      urlskip: result.content.urlskip,
       status: statusOf(hash, textHash, result),
     };
   }

@@ -77,9 +77,9 @@ test('tier 1: every blocked request names its exact filter and list, also a merg
     await expect(exact.getByTestId('tier')).toHaveText('exact');
   };
   await expectExact(urls.list, '||ads.test^*/hzt/content-net^', 'Test: content');
-  // A merged rule (requestDomains of four filters): the filter for this host.
+  // A merged rule (requestDomains of six filters): the filter for this host.
   await expectExact(urls.merged, '||lists.test^', 'Test: content');
-  await expect(row(logger, urls.merged).getByTestId('exact')).toContainText('merged with 3 more');
+  await expect(row(logger, urls.merged).getByTestId('exact')).toContainText('merged with 5 more');
   await expectExact(urls.user, '||user-blk.test^', 'My filters');
   await expectExact(urls.firewall, '* fw-blk.test * block', 'Firewall');
   await expectExact(urls.subscription, '||sub-blk.test^', 'M6 test list');

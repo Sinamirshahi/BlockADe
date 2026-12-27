@@ -21,6 +21,7 @@ A milestone is done when: its acceptance criteria pass, `cargo test` and the Typ
 | M7 | Breakage Doctor | F3 |
 | M8 | Profiles, schedules, privacy switches, config as text, packaging | F6, F7, release candidate |
 | M9 | Popup filters | Tabs that a `$popup` filter names are closed |
+| M10 | More filter types | Redirect rules, entities, tracking links opened at their destination |
 
 ## Build order
 
@@ -36,12 +37,13 @@ Changed on 2026-12-11 at the owner's request: the user's own filters and the rig
 7. **M4d** Subscribed lists. Reuses M4u's fetcher and `userScripts` path.
 8. **M5**, **M6**, **M7**, **M8**.
 9. **M9** Popup filters (2026-12-27): the largest group of filters the compiler dropped.
+10. **M10** More filter types (2026-12-27): the next three groups.
 
 Why this order: against uBlock Origin Lite, AdGuard and Brave (DESIGN.md section 1, "Compared with other blockers"), the gaps a user meets first are making their own rules, lists that go stale, cookie notices and non-English ads. Steps 0 to 5 close them. The features nobody else has (firewall, logger, Doctor) follow.
 
 Candidates, not designed and not scheduled:
 
-- **Dropped filters that could be converted.** What core still drops (1,767 with the lists of 2026-12-22), by reason: `redirect-rule` 467, `urlskip` 243, entity domains (`example.*`) 193, `$removeparam` with a pattern 64. The rest is out of reach in MV3 (`html-filter`, `ipaddress`, `cname`, `replace`) or small.
+- **Dropped filters that could be converted.** Core still drops 905 with the lists of 2026-12-22. Of these, `$removeparam` with a pattern (64) could be converted; the rest is out of reach in MV3 (`html-filter`, `ipaddress`, `cname`, `replace`) or small.
 - **Popunders (`$popunder`)**, and popup filters in the logger and the Doctor (DESIGN.md 22.5).
 - **Picking inside a frame.** The first version works in the top frame (DESIGN.md 19.11).
 - **Picker rules by text** (`:has-text()`), for "Sponsored" cards whose markup is identical to real ones.
@@ -378,3 +380,19 @@ Acceptance:
 - Popup filters work from every source: bundled, updated, subscribed, the user's own; the user's exceptions beat a list's block.
 - The toolbar popup lists what was closed, opens it on request, and "Allow from now on" writes the exception.
 - The install warnings stay as they are: one.
+
+## M10. More filter types
+
+**Status: done, 2026-12-27.** Tests: `extension/test/e2e/m10/` (`skip.spec.ts` 6, `filters.spec.ts` 2), `extension/test/unit/urlskip.test.ts`, and the compiler's own (`tests/options.rs`, `tests/robustness.rs`, the differential test: 18,670 requests, none unexplained). Core's dropped filters went from 1,767 to 905 and its rules from 20,915 to 21,729 with the same lists. Live check (`node scripts/m10/check-links.mjs dist-test`): links by YouTube, Google, DuckDuckGo, Bing, Outlook and a mail service end on their destination after 112 to 141 ms without the service being asked.
+
+Scope: DESIGN.md section 5 ("Entities", "Redirect rules") and section 23 (tracking links).
+
+Acceptance:
+
+- `$redirect-rule` replaces a request that the lists block and leaves alone one they do not; its exception blocks. Nothing is redirected that was not blocked (property test).
+- `domain=example.*` applies under the listed suffixes and nowhere else; a negated entity is dropped.
+- A tracking link ends on its destination without a request to the service: in the same tab and in a new one, typed, percent-encoded, in base64, and with the worker asleep. Back leads to the page with the link. The destination gets neither a referrer nor `SameSite=Strict` cookies.
+- A link that cannot be read opens as it is, in that tab only.
+- A blocked service shows the warning page, which names the destination and can go there.
+- Exceptions, trusted sites, the user's own filters and the switch in the Privacy tab work; other sites gain nothing from the extension's pages.
+- With the extension allowed in private windows, links stay as they are and the Privacy tab says so.

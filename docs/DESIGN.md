@@ -1,6 +1,6 @@
 # The BlockADe: design
 
-Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22). M0 to M9 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
+Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22); v1.8 (Claude Opus, same day) adds redirect rules and entities to the network filters (section 5) and tracking links (section 23). M0 to M10 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
 
 Two markers appear throughout:
 
@@ -13,7 +13,7 @@ A Manifest V3 content blocker for Chromium-based browsers (Chrome, Edge, Brave, 
 
 The name: a blockade with an AD in it, the only one that gets through. Every request the browser makes passes one place where the user decides what gets through.
 
-Baseline features (parity with a good MV3 blocker): network blocking from bundled lists (regional and annoyance lists included, section 20), cosmetic filtering, scriptlet injection, redirect resources, user filters, custom list subscriptions, lists that update in the browser automatically and on request (section 21), element picker and zapper started from the popup, the right-click menu or a shortcut, per-site on/off.
+Baseline features (parity with a good MV3 blocker): network blocking from bundled lists (regional and annoyance lists included, section 20), cosmetic filtering, scriptlet injection, redirect resources, popup filters (section 22), tracking links opened at their destination (section 23), user filters, custom list subscriptions, lists that update in the browser automatically and on request (section 21), element picker and zapper started from the popup, the right-click menu or a shortcut, per-site on/off.
 
 Distinguishing features, the reason this project exists:
 
@@ -42,7 +42,7 @@ Sources and versions are in VERIFIED.md ("Page tools"). Only what was read in th
 What The BlockADe lacks against them today (2026-12-27; what this list named before v1.7 is built):
 
 - releases that reach the user by themselves: there is no store listing, so the extension's code and scriptlet library are as old as its build (the lists are not, section 21);
-- popunders, picking inside a frame, and the filter types that uBO Lite converts and this compiler drops (ROADMAP, "Candidates");
+- popunders, and picking inside a frame;
 - any language but English in the interface.
 
 What the popup filters of section 22 do that uBO Lite's do not (its source read at commit 62555e27, 2026-12-25): they apply `domain=`, `3p` and `1p`, look at the first address as well as the last, close only tabs that a page opened, spare the link the user clicked, and show what was closed.
@@ -217,6 +217,7 @@ Input: the text of one or more lists, plus options. Output: one compile unit.
     "off": { "all": ["a.com"], "generic": ["b.com"], "specific": [] }   // from $elemhide / $generichide / $specifichide exceptions
   },
   "popup": [ { "priority": 10, "to": ["ads.example"], "text": "||ads.example^$popup", "src": "easylist:120" } ],   // section 22
+  "urlskip": [ { "urlFilter": "||go.example/out?url=", "steps": ["?url"], "text": "…", "src": "ubo:88" } ],         // section 23
   "scriptlets":          { "example.com": [["set-constant", "foo", "true"]], "*": [] },
   "scriptletExceptions": { "example.com": [["set-constant", "foo", "true"]] },
   "report": {
@@ -239,7 +240,7 @@ Options: `idBase`, `priorityOffset` (0 for lists, 100 for user filters), `maxRul
 | `document` / `doc` | `resourceTypes: ["main_frame"]` | |
 | `all` | every type including `main_frame` | plus a popup rule (section 22) |
 | `3p` / `1p` (and long forms) | `domainType` | |
-| `domain=` / `from=` | `initiatorDomains` / `excludedInitiatorDomains`; for the `main_frame` part of a rule, `topDomains` / `excludedTopDomains` | `domain=` names the document a request belongs to. For a `main_frame` request that is the page being loaded, but `initiatorDomains` is the page navigated *from*; `topDomains` on `main_frame` is the destination (VERIFIED.md check 1). So a rule whose types include `main_frame` is split: `main_frame` with `topDomains`, the other types with `initiatorDomains`. Entity values (`example.*`) cannot be expressed: drop the entry; if no positive entry remains, or a negated entry is an entity, drop the filter. Bracketed IPv6 entries (`[::1]`) are kept. |
+| `domain=` / `from=` | `initiatorDomains` / `excludedInitiatorDomains`; for the `main_frame` part of a rule, `topDomains` / `excludedTopDomains` | `domain=` names the document a request belongs to. For a `main_frame` request that is the page being loaded, but `initiatorDomains` is the page navigated *from*; `topDomains` on `main_frame` is the destination (VERIFIED.md check 1). So a rule whose types include `main_frame` is split: `main_frame` with `topDomains`, the other types with `initiatorDomains`. Entity values (`example.*`): see "Entities" below. Bracketed IPv6 entries (`[::1]`) are kept. |
 | `to=`, `denyallow=` | `requestDomains` / `excludedRequestDomains` | |
 | `method=` | `requestMethods` / `excludedRequestMethods` | |
 | `header=` | `responseHeaders` | |
@@ -247,12 +248,14 @@ Options: `idBase`, `priorityOffset` (0 for lists, 100 for user filters), `maxRul
 | `important` | priority band (section 6) | |
 | `badfilter` | removes the identical filter inside the compile unit | "Identical" compares the parsed filter, so option aliases and order do not matter (`$3p,badfilter` cancels `$third-party`). Across units: not supported in v1, reported. |
 | `@@` exception | `allow`; with `document`, `allowAllRequests` on `main_frame` + `sub_frame` | |
-| `redirect=name` | block (priority 10) plus `redirect.extensionPath: "/war/<file>"` (11) for the request types the resource fits | uBO's `redirect=` also blocks. Only names in the vendored resource table (`:priority` suffixes ignored). `redirect-rule=` ("redirect only if something else blocks") and `@@…$redirect` are dropped. |
+| `redirect=name` | block (priority 10) plus `redirect.extensionPath: "/war/<file>"` (11) for the request types the resource fits | uBO's `redirect=` also blocks. Only names in the vendored resource table. A positive rank (`redirect=name:5`) puts the redirect one step higher (12); a finer order cannot be expressed. `@@…$redirect` is dropped. |
+| `redirect-rule=name`, `@@…$redirect-rule` | redirects (11, 12) for what the same lists block; an exception gives blocks above them (13) | See "Redirect rules" below. |
 | `removeparam=name` | Two rules with `redirect.transform.queryTransform.removeParams: [name]`: one with `urlFilter: "?name="`, one with `urlFilter: "&name="`, both `isUrlFilterCaseSensitive: true` | The condition must match **only while the parameter is present**; see rule 6 below and VERIFIED.md check 3. The filter's own pattern must then be expressed without `urlFilter`: empty, or `\|\|host^` turned into `requestDomains`. Any other pattern needs one `regexFilter` combining the pattern with `[?&]name=`, budget permitting; otherwise drop. Bare `removeparam` uses `transform.query: ""` with `urlFilter: "?"`. Without type options it applies to `main_frame`, `sub_frame`, `xmlhttprequest`. Literal names only. Regex and negated forms are dropped. |
 | `csp=`, `permissions=` | `modifyHeaders`, append on `main_frame` + `sub_frame` responses | |
 | `@@…$elemhide`, `$generichide`, `$specifichide` | none; goes to `cosmetic.off` | |
 | `popup` | none; a popup rule (section 22) | `$popup` and the popup part of `$all`. A filter that also names request types (`$script,popup`) gives both: the network rule and the popup rule. |
-| `popunder`, `strict1p`, `strict3p`, `replace=`, `urltransform=`, `urlskip=`, `ipaddress=`, `genericblock`, `cname`, `webrtc`, anything unknown | dropped and reported | A filter that also names a supported type (`$script,popunder`) keeps the supported part. |
+| `urlskip=`, `@@…$urlskip` | none; a rule for tracking links (section 23) | |
+| `popunder`, `strict1p`, `strict3p`, `replace=`, `urltransform=`, `ipaddress=`, `genericblock`, `cname`, `webrtc`, anything unknown | dropped and reported | A filter that also names a supported type (`$script,popunder`) keeps the supported part. |
 | Block filter with no pattern and no positive domain list (`$script`, `$third-party`, `*$websocket,3p`) | dropped (`pattern-too-broad`) | It would apply to the whole web. Global modifiers (`$removeparam=utm_source`, `*$permissions=…`) are meant and are kept. |
 | `!#if` preprocessor blocks | evaluated | True: `env_chromium`, `env_mv3`, `ext_ublock`, `ext_ubol` (uBO Lite filters, written for the same declarativeNetRequest limits), `cap_user_stylesheet`. Everything else is false. `!#include` is resolved by the fetcher before the compiler sees the text (section 21.2); a directive that still reaches the compiler is reported. |
 
@@ -265,6 +268,19 @@ Rules of conversion:
 5. Output is deterministic: same input and options give byte-identical output. Sort before emitting.
 6. **A redirect with a URL transform must never match its own output.** The redirected request is matched again. If the same rule matches it, the rule wins again as a no-op: no lower-priority rule is consulted, and blocks below it are silently disabled for every URL the rule matches (VERIFIED.md check 3). Write every transform rule's condition so that the transform's result no longer satisfies it.
 7. **Every emitted rule must be valid in Chromium.** For static rulesets an invalid rule is not a dropped filter but a broken extension (section 2). The compiler validates what it can (ASCII, regex syntax, required fields, allowed header names), and the build adds two Chromium-side checks: `scripts/validate-regex.mjs`, and the end-to-end suite, which loads the built extension.
+
+**Entities.** `domain=example.*` means the name `example` under any public suffix. Domain conditions have no wildcard, and the public suffix list has thousands of entries. So an entity becomes the name under each of 175 suffixes (`SUFFIXES` in `crates/blockade-filters/src/entities.rs`): the ones that occur at least three times under such names in the lists themselves. That is narrower than the filter and never wider; the report counts these filters under `approximated` as `entity-expanded` (282 in core). A negated entity (`domain=~example.*`) would become broader by leaving suffixes out, so that filter is dropped (`domain-negated-entity`). The same expansion serves `to=`, `denyallow=` and popup filters. Cosmetic filters and scriptlets match entities exactly and need no list.
+
+**Redirect rules.** `$redirect-rule` means: if something blocks this request, answer with this resource instead of an error. declarativeNetRequest has no rule that depends on another, so the compiler (`redirect_rule.rs`) looks up the blocks of the same lists and writes a redirect whose condition is both conditions at once, the filter's and the block's.
+
+- Where the two conditions cannot be combined exactly, there is no redirect and the request stays blocked. Nothing is redirected that was not blocked before: the property test checks this against the reference engine.
+- A filter tied to an address (`||host/path$script,redirect-rule=…`) is combined with every block of that host, its parents and its subdomains.
+- A filter without an address (`*$script,redirect-rule=noopjs,domain=site`) would need a copy of every blocked host (94,000 in core) for each resource. It is combined with the blocked hosts that an exception or a redirect of the same lists names: the ones whose absence is known to break pages. The report counts these filters as `redirect-rule-known-hosts` (311 in core).
+- A filter that meets no block is dropped as `redirect-rule-no-block`: it would never do anything.
+- `@@…$redirect-rule` becomes a block one step above the redirects, so the request is blocked as the exception wants.
+- Blocks are looked up inside one compile unit. A `$redirect-rule` in the user's filters does not see the bundled lists' blocks.
+
+With the lists of 2026-12-22 these two and `$urlskip` bring core from 20,915 to 21,729 rules and its dropped filters from 1,767 to 905.
 
 ### Cosmetic filters and scriptlets
 
@@ -314,13 +330,15 @@ All of this lives in `shared/priorities.ts`, `shared/ids.ts` and `shared/budgets
 
 | Priority | Rule | Why this position |
 |----------|------|-------------------|
+| 9 | tracking links: the redirect to the skip page, and the session `allow` for a link it could not read (section 23) | Below every block and strict blocking, so a blocked site is not left for the site its link names without asking. Also for the user's own filters. |
 | 10 | list block | |
-| 11 | list `redirect=` | Must beat the plain block of the same request so the neutered resource is served. |
+| 11 / 12 | list `redirect=`, `redirect-rule=` / the same with a positive rank | Must beat the plain block of the same request so the neutered resource is served. |
+| 13 | list `@@…$redirect-rule` (a block) | Above the redirects it takes back, below the exceptions. |
 | 20 | list exception (`allow`, `allowAllRequests`) | |
 | 25 | list `removeparam`, `csp`, `permissions` | Above 20 so an ordinary exception does not switch them off. After a parameter is stripped the request is matched again, so blocks still apply. Safe only because removeparam rules never match their own output (section 5, rule 6); a `modifyHeaders` rule never stops a block. |
 | 26 | list value-less modifier exception (`@@…$removeparam`, `@@…$csp`) | One step above 25 so it switches the modifier off (section 5, rule 3). |
-| 30 / 31 | list `important` block / redirect | Beats list exceptions. |
-| +100 | the same five steps for user filters (110 to 131) | D11. |
+| 30 / 31, 32 / 33 | list `important` block / redirect, ranked redirect / block of a redirect exception | Beats list exceptions. |
+| +100 | the same steps from 10 to 33 for user filters (110 to 133) | D11. |
 | 1000–2999 | firewall (section 7) | Overrides all filters. |
 | 15 | strict blocking: list hosts (section 8) | Above list blocks, so a blocked navigation shows the warning page; below list exceptions. |
 | 115 | strict blocking: the user's own hosts | The same step for user filters. |
@@ -337,18 +355,18 @@ All of this lives in `shared/priorities.ts`, `shared/ids.ts` and `shared/budgets
 
 | Range | Owner |
 |-------|-------|
-| 1–999 | system rules: 1–9 Full Blockade, 10–19 list downloads, 20–79 strict blocking, 80–999 privacy switches |
+| 1–999 | system rules: 1–9 Full Blockade, 10–19 list downloads, 20–79 strict blocking, 80–699 privacy switches, 700–999 tracking links |
 | 1,000–9,999 | per-site switches |
 | 10,000–99,999 | firewall |
 | 100,000–199,999 | user filters |
 | 200,000 + 50,000·k | subscribed list in slot k (k = 0…15) |
 | 1,000,000 + 100,000·r | update of the bundled ruleset with index r in `rulesets/index.json` (section 21) |
 
-Session rule ids: 1–4,999 tab overrides, 5,000–9,999 Doctor, 10,000–10,999 "Open it this time" (strict blocking). An id therefore identifies its owner, which the logger uses.
+Session rule ids: 1–4,999 tab overrides, 5,000–9,999 Doctor, 10,000–10,999 "Open it this time" (strict blocking), 11,000–11,999 links the skip page could not read (section 23). An id therefore identifies its owner, which the logger uses.
 
 ### Budget
 
-Dynamic rules are allocated in a fixed order: system, site switches, firewall, user filters, updates of the bundled lists, then subscribed lists in the order the user arranged them. Default reservations: 100 / 1,000 / 2,000 / 5,000 / 4,000, with the rest (about 17,900) for subscribed lists. Bundled-list updates may use 200 regex and 500 unsafe rules; at the pace measured in section 21.1 that lasts about a year without a rebuild. Disabled static rules (at most 5,000, section 2) are used only by those updates. The same order applies to the 5,000 unsafe rules and the 1,000 regex rules. When a list does not fit, it is cut at the boundary and every filter that was cut appears in its report as `reason: "over-budget"`. Within their 5,000 rules, user filters may use at most 300 regex rules and 1,000 unsafe rules (defaults in `budgets.ts`; the planner makes them visible). Runtime cosmetic data (section 19.3) has its own limit: 8 MB in `storage.session`, user filters first, then subscribed lists in their order; what does not fit is reported as `over-budget:cosmetic`.
+Dynamic rules are allocated in a fixed order: system, site switches, firewall, user filters, updates of the bundled lists, then subscribed lists in the order the user arranged them. Default reservations: 350 / 1,000 / 2,000 / 5,000 / 4,000, with the rest (17,650) for subscribed lists. Of the system's rules, tracking links may use 200 (section 23), each of them a regex rule and an unsafe one. Bundled-list updates may use 200 regex and 500 unsafe rules; at the pace measured in section 21.1 that lasts about a year without a rebuild. Disabled static rules (at most 5,000, section 2) are used only by those updates. The same order applies to the 5,000 unsafe rules and the 1,000 regex rules, which leaves subscribed lists 3,180 and 240. Dynamic and session rules share the 1,000 regex rules (VERIFIED.md, "Link skipping"). When a list does not fit, it is cut at the boundary and every filter that was cut appears in its report as `reason: "over-budget"`. Within their 5,000 rules, user filters may use at most 300 regex rules and 1,000 unsafe rules (defaults in `budgets.ts`; the planner makes them visible). Runtime cosmetic data (section 19.3) has its own limit: 8 MB in `storage.session`, user filters first, then subscribed lists in their order; what does not fit is reported as `over-budget:cosmetic`.
 
 Static rulesets (lists/catalog.json):
 - `core`: uBO filters, EasyList and EasyPrivacy, on by default.
@@ -510,7 +528,8 @@ Generic filters are applied by the same runtime, once a generic file has arrived
 A list filter that blocks a whole host without type options (`||host^`, a hosts-file line) also stops navigation to that host, with a warning page, as in uBlock Origin (and uBO Lite, where it is on by default). Without it, such a host stays reachable as a page: rules without `resourceTypes` never match `main_frame` (section 2).
 - **Hosts.** A plain host-blocking rule is a `block` at a list or user block priority whose only condition is `requestDomains` (`shared/strict.ts`). The build writes each ruleset's hosts to `rulesets/strict/<id>.json` (92,959 for core); an applied update carries its own list (21.4); the user's own come from their compile unit.
 - **Rules.** The redirect needs the extension's id in a `regexSubstitution`, so the rules are dynamic, written by the reconciler: per enabled ruleset one rule, `redirect` to `ui/strict/index.html?r=<ruleset>#<blocked URL>` with `regexFilter: "^https?://.*$"`, the hosts as `requestDomains`, `resourceTypes: ["main_frame"]`, priority `STRICT` (15): above list blocks, so a blocked navigation shows the page rather than an error, below list exceptions (20), so `@@…$document` still lets the page load. The user's own hosts: one more rule at `USER_OFFSET + STRICT` (115). Ids: `SYSTEM_RULES.STRICT` (20–79): 20 for the user's rule, then one per enabled ruleset by its position among the enabled ones (Chrome enables at most 50). Chrome accepts the 93,000-host rule.
-- **The page** (`ui/strict/`, web accessible) names the host and the list, and offers Go back, "Open it this time" and "Don't warn me again about this site". Its buttons act only for a trusted click in a top-level page.
+- **The page** (`ui/strict/`, web accessible) names the host and the list, and offers Go back, "Open it this time" and "Don't warn me again about this site". Its buttons act only for a trusted click in a top-level page. When the blocked address is a tracking link whose destination can be read (section 23), the page says where the link leads and offers "Go straight to …".
+- **Private windows:** the browser does not open an extension's pages there (the manifest's default "spanning" mode), so a blocked site shows the browser's own error page instead of the warning. It stays blocked.
 - **Open it this time:** a `tmp.strict.proceed` entry `{ tabId, host }`, which the reconciler turns into a session rule `allow` for that host's `main_frame` in that tab at `STRICT_PROCEED` (117), ids `SESSION.STRICT_PROCEED`. It goes when the tab closes. The list's other rules still apply to what the page loads.
 - **Don't warn me again:** the host joins `settings.strictExempt`, which every strict rule excludes. The Sites tab lists them, and switches strict blocking off as a whole (`settings.strictBlocking`).
 
@@ -661,8 +680,8 @@ diff → updateDynamicRules / updateSessionRules / updateEnabledRulesets / updat
 As built (M4d):
 - `subscriptions` in `storage.local`: the user's ordered list of `{ url, slot, enabled, trusted, added }`; the slot (0–15) is fixed when the list is added and chooses the id range. `subscriptions.state` holds the downloaded texts to compile (written by the update job), `subscriptions.status` what the compile job made of them. All three are in `RECONCILE_KEYS` except the status.
 - The update job fetches them with the same fetcher and checks as the bundled lists (21.2); "Subscribe" and "Update now" first run the reconciler, so the list-download rule (`LIST_FETCH`) covers a host just added.
-- The compile job (`sw/lists/subscriptions.ts`) compiles each enabled list, in the user's order, with merging on and what is left of the subscriptions' share of the budget (17,900 rules, 500 regex, 3,500 unsafe): the compiler cuts a list at the boundary and reports the cut filters as `over-budget`. The unit's hash includes the budget it was given, so reordering recompiles. Its cosmetic data goes into the runtime records as a delta from nothing (`d["sub-<slot>"]`; its generic filters under `*`, which apply in the Complete mode), after the user's filters and the bundled updates in the 8 MB budget; a list whose data does not fit is left out and marked. Its whole-host blocks join one strict-blocking rule for all subscriptions.
-- Untrusted lists: the compiler drops `redirect=`, `csp=`, `permissions=`, `:style()` and other action operators, and `trusted-*` scriptlets, and reports them (`untrusted:*`). Ticking "Trust this list" recompiles it with them.
+- The compile job (`sw/lists/subscriptions.ts`) compiles each enabled list, in the user's order, with merging on and what is left of the subscriptions' share of the budget (17,650 rules, 240 regex, 3,180 unsafe): the compiler cuts a list at the boundary and reports the cut filters as `over-budget`. The unit's hash includes the budget it was given, so reordering recompiles. Its cosmetic data goes into the runtime records as a delta from nothing (`d["sub-<slot>"]`; its generic filters under `*`, which apply in the Complete mode), after the user's filters and the bundled updates in the 8 MB budget; a list whose data does not fit is left out and marked. Its whole-host blocks join one strict-blocking rule for all subscriptions.
+- Untrusted lists: the compiler drops `redirect=`, `redirect-rule=`, `urlskip=`, `csp=`, `permissions=`, `:style()` and other action operators, and `trusted-*` scriptlets, and reports them (`untrusted:*`). Ticking "Trust this list" recompiles it with them.
 - Scriptlets: every set that is not packaged runs as user scripts `hz-us-<id>-<world>` where "Allow User Scripts" is on (`applyScriptletSets` in `sw/lists/apply.ts`): an updated bundled set, the user's own, each subscription's, and, when the user wrote scriptlet exceptions (`#@#+js(…)`), every enabled bundled ruleset's set with the exceptions added, which then replaces its packaged file. Without the permission the lines stay pending and the UI says so.
 - The Lists tab lists the subscriptions with their counts, dropped filters by reason, over-budget lines, order buttons and the trust switch, and shows the planner (F4): the dynamic rules by owner against 30,000, regex against 1,000, redirect and header rules against 5,000.
 
@@ -672,7 +691,7 @@ Fetched and scheduled like the bundled lists (section 21.2). An update stores th
 
 | Where | Key | Content |
 |-------|-----|---------|
-| `storage.local` | `settings` | global default mode, enabled rulesets, Full Blockade (`blockade`), context-menu item on or off (`contextMenu`), list updates `auto` or `manual` (`listUpdates`), popup filters on or off (`popups`, on when absent), privacy switches, active profile, UI preferences |
+| `storage.local` | `settings` | global default mode, enabled rulesets, Full Blockade (`blockade`), context-menu item on or off (`contextMenu`), list updates `auto` or `manual` (`listUpdates`), popup filters on or off (`popups`, on when absent), tracking links on or off (`urlskip`, on when absent), privacy switches, active profile, UI preferences |
 | | `sites` | per-site switches, with optional `expiresAt` |
 | | `firewall.permanent` | array of rule lines |
 | | `userFilters` | the user's filter text (19.2) |
@@ -682,9 +701,9 @@ Fetched and scheduled like the bundled lists (section 21.2). An update stores th
 | | `profiles`, `schedules` | |
 | | `reconciler` | last applied hash, last error, budget usage |
 | | `profiles`, `schedules` (as built in M8, section 11) | profiles; schedules and the profile for outside them |
-| | `tmp.firewall`, `tmp.tabs.paused`, `tmp.doctor:<tabId>`, `tmp.tool:<tabId>`, `tmp.userFilters.undo`, `tmp.popup.<tabId>`, `tmp.popups` (section 22) | state that ends with the browser session: every `tmp.` key is removed at browser start and when the extension is installed or updated |
+| | `tmp.firewall`, `tmp.tabs.paused`, `tmp.doctor:<tabId>`, `tmp.tool:<tabId>`, `tmp.userFilters.undo`, `tmp.popup.<tabId>`, `tmp.popups` (section 22), `tmp.strict.proceed` (section 8), `tmp.urlskip.pass` (section 23) | state that ends with the browser session: every `tmp.` key is removed at browser start and when the extension is installed or updated |
 | `storage.session` | `cs:<hostname or entity>`, `cs:*`, `cs:ready` | runtime cosmetic data (19.3), and nothing else |
-| IndexedDB `blockade` | `listText`, `listUnits`, `analyzerCache`, `journal` | large or binary data; `listText` holds downloaded list files by URL; `listUnits` holds one compile unit for the user's filters, one per subscribed list, one per updated bundled ruleset, and under `popup` the popup rules in force (section 22); `analyzerCache` one entry, the Analyzer's snapshot with its key (section 9); `journal` the traffic journal, slots 0 to 4,999 and a counter (version 2 of the database added the last two) |
+| IndexedDB `blockade` | `listText`, `listUnits`, `analyzerCache`, `journal` | large or binary data; `listText` holds downloaded list files by URL; `listUnits` holds one compile unit for the user's filters, one per subscribed list, one per updated bundled ruleset, under `popup` the popup rules in force (section 22), and under `urlskip` the rules for tracking links with the browser rules made of them (section 23); `analyzerCache` one entry, the Analyzer's snapshot with its key (section 9); `journal` the traffic journal, slots 0 to 4,999 and a counter (version 2 of the database added the last two) |
 | `storage.managed` | administrator policy | read-only |
 
 All access goes through `shared/storage.ts`, which owns the types, defaults and a `schemaVersion` with migrations. Its read-modify-write helpers (`updateSettings`, `setSite`, the user-filter edits of 19.2) run under one Web Lock (`hz-config`) shared by every extension context, so the popup and the dashboard cannot undo each other's change. Request `unlimitedStorage`.
@@ -698,7 +717,7 @@ Preact, one shared component set, CSS custom properties for light and dark theme
 | Surface | Content |
 |---------|---------|
 | Popup | Site name and state; mode slider; Full Blockade switch; blocked count; page tools (picker, zapper, reveal); the user's rules for this site with on/off, delete and undo (19.10); the tabs this page tried to open and that were closed (section 22); buttons for logger, Doctor, dashboard; "pause on this tab"; "allow for 15 minutes". An "advanced" toggle reveals the firewall matrix: rows for kinds and for hostnames the page contacted, two columns (global, this site), click to cycle block / allow / noop, Save and Revert. |
-| Dashboard | A welcome panel on first run (section 20). Tabs: Lists (bundled and subscribed, with the budget planner, and list updates: section 21.6); My filters (editor with per-line status from `validateFilter`, 19.10); Firewall (text editor, permanent vs temporary diff); Sites; Privacy; Profiles; Tools (URL tester, dry run); Backup; About (versions, licences, list attributions). |
+| Dashboard | A welcome panel on first run (section 20). Tabs: Lists (bundled and subscribed, with the budget planner, and list updates: section 21.6); My filters (editor with per-line status from `validateFilter`, 19.10); Firewall (text editor, permanent vs temporary diff); Sites; Privacy (the privacy switches and tracking links); Profiles; Tools (URL tester, dry run); Backup; About (versions, licences, list attributions). |
 | Logger | Section 9. |
 | Popup layout (as built, M8) | Cards: the site's state with the blocked count and two buttons (turn off here, pause this tab); the mode slider; page tools as three tiles; Full Blockade as a switch; "Your rules on this site" and "Firewall" as rows that open. Logger, Doctor and dashboard are icon buttons in the header. Every control that may raise a question has a tooltip (`ui/components/tip.tsx`: a bubble on hover and keyboard focus, the same text as `aria-description`), and section labels have a "?" that explains them. |
 | Doctor | Section 10. |
@@ -721,7 +740,8 @@ The matrix needs the hostnames the page contacted. The popup gathers them with a
   "background": { "service_worker": "sw.js", "type": "module" },
   "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
   "declarative_net_request": { "rule_resources": [ /* generated from rulesets/index.json */ ] },
-  "web_accessible_resources": [ { "resources": ["war/*"], "matches": ["<all_urls>"] } ],
+  "web_accessible_resources": [ { "resources": ["war/*", "ui/strict/index.html", "ui/skip/index.html"], "matches": ["<all_urls>"] } ],
+  "sandbox": { "pages": ["ui/skip/go.html"] },              // section 23
   "storage": { "managed_schema": "managed_schema.json" },   // section 11, managed settings
   "commands": {                      // no suggested keys: the user assigns them at chrome://extensions/shortcuts
     "tool-picker": { "description": "__MSG_cmdPicker__" },
@@ -744,11 +764,11 @@ Users can restrict site access after install, so check `permissions.contains` an
 ## 16. Security, privacy, licensing
 
 - **No remote code.** Lists are data. The only code that runs in pages is packaged: vendored scriptlets, our content scripts.
-- **Trusted and untrusted sources.** Bundled lists and the user's own filters are trusted. Subscribed lists are untrusted by default: the compiler drops `trusted-*` scriptlets, `:style()`/`:remove()` actions, `csp=`, `permissions=` and `redirect=` from them and reports it. The user can mark a subscription trusted, with a warning.
+- **Trusted and untrusted sources.** Bundled lists and the user's own filters are trusted. Subscribed lists are untrusted by default: the compiler drops `trusted-*` scriptlets, `:style()`/`:remove()` actions, `csp=`, `permissions=`, `redirect=`, `redirect-rule=` and `urlskip=` from them and reports it. The user can mark a subscription trusted, with a warning.
 - **List text is hostile input.** The compiler must not panic on any input (fuzz it), enforces a maximum line length and list size, and validates selectors and regexes.
 - **Content scripts are untrusted.** They run in a web page's process. They cannot read or write the configuration, they never write it themselves, and what they may ask the worker for is a short, checked list (section 19.1 and 19.4).
 - **No telemetry.** The only network requests the extension makes are list downloads: the URLs of the bundled lists and of the user's subscriptions, without cookies (section 21.7).
-- **Web-accessible resources** are limited to redirect resources.
+- **Web-accessible resources** are the redirect resources and the two pages that navigations are redirected to: the strict-blocking page (section 8) and the page for tracking links (section 23). Neither does anything in a frame.
 - **Licence.** GPL-3.0-or-later. Keep uBO's headers on vendored files and record the commit. `lists/catalog.json` records each list's licence, attribution and whether it may be redistributed (checked 2026-12-10). Peter Lowe's list ("McRae GPL": no use that makes anybody money) is `redistributable: false`. It is compiled into personal builds; `npm run build-rulesets -- --distributable` leaves it out, and any build given to others must use that flag. Attributions appear in About.
 - **Store distribution** is an open decision (section 18). Unpacked use gets tier 1 attribution and `testMatchOutcome`; a store build must pass review as a single-purpose blocker with these permissions justified.
 
@@ -917,6 +937,7 @@ From extension pages (popup, dashboard), checked as in 19.1 rule 5:
 |---------|--------|
 | `reconcile` | Run the reconciler, answer with its status (exists). |
 | `popup.check { url }` | From the strict-blocking page: check the sender's own tab at the address that page stands in for (section 22). |
+| `urlskip.pass { url }` | From the page for tracking links: it could not read this link. Lets the link's host through in the sender's own tab (section 23). |
 | `tool.start { tool, tabId, hints? }` | Start a page tool in that tab (19.5). Answers `{ ok }` or `{ ok: false, reason }`. |
 
 From content scripts. Each handler takes the tab and frame from `sender`, never from the message:
@@ -1277,7 +1298,7 @@ Nothing holds the new tab's request back meanwhile. The tab closes about 30 ms a
 
 A regex here is run by JavaScript, not by the browser's RE2, so lookaround is allowed and there is no memory limit. The compiler checks its syntax. An untrusted subscription's regex is dropped (`untrusted:popup-regex`): a hostile one could block the worker with catastrophic backtracking.
 
-What cannot be expressed is dropped and reported as everywhere: a modifier on a popup filter (`popup-modifier`), conditions the event does not carry (`popup-condition-unsupported`), a filter with no address and no opener (`pattern-too-broad`), entities (`domain-entity-only`).
+What cannot be expressed is dropped and reported as everywhere: a modifier on a popup filter (`popup-modifier`), conditions the event does not carry (`popup-condition-unsupported`), a filter with no address and no opener (`pattern-too-broad`), negated entities (`domain-negated-entity`; the others are expanded, section 5).
 
 The build writes the bundled rulesets' popup rules to `rulesets/popup/<id>.json`. A list update, the user's filters and a subscription carry theirs in their compile unit. The reconciler puts the rules of every enabled source together into one record, IndexedDB `listUnits` → `popup`, which is all the worker reads when a tab opens.
 
@@ -1308,3 +1329,48 @@ The toolbar popup lists the tabs this page tried to open and that were closed, e
 - **A late forward:** a page that waits until it has loaded and then forwards by script adds a history entry, so the landing page's `history.length` is 2 and it does not ask. A longer rule would also ask for pages the user went on to.
 - **A clicked link that forwards** to a listed address is closed, as in uBO: only the link's own address is spared.
 - Neither the logger nor the Doctor knows popup filters. The toolbar popup names the filter and undoes it.
+
+## 23. Tracking links
+
+Some links lead through a service that counts the click or shortens the address, and carry their destination in themselves: `https://www.google.com/url?q=https%3A%2F%2Fexample.com%2F`. A `$urlskip` filter names such links and the steps that take the destination out. The BlockADe goes to the destination without asking the service. The browser facts below are in VERIFIED.md, "Link skipping".
+
+### 23.1 Why a page does it
+
+A declarativeNetRequest rule can move text from one address into another (`regexSubstitution`), but it cannot decode it, and nearly every destination is percent-encoded or in base64. A redirect to an undecoded address is broken. So the rule redirects the navigation to a page of the extension, `ui/skip/index.html`, with the link in the fragment, and that page takes the steps. No request goes out in between, the worker is not needed, and it works while the worker sleeps.
+
+### 23.2 What the compiler makes of the filters
+
+`crates/blockade-filters/src/urlskip.rs` turns a filter into a record in `content.urlskip`: the link's address (`to`, `notTo`, and `urlFilter` or `regex`, `matchCase`) and the `steps`, which are uBlock Origin's: `?name`, `&n`, `/regex/`, `#`, `+https`, `-base64`, `-safebase64`, `-uricomponent`. `@@||host^$urlskip` becomes a record with `allow`.
+
+Dropped and reported: filters for anything but the document (`urlskip-not-document`), conditions the page cannot check (`urlskip-condition-unsupported`: `domain=`, `3p`, `method=`, `header=`), other exceptions (`urlskip-exception-unsupported`), unknown steps (`urlskip-invalid`), and every `$urlskip` of an untrusted subscription (`untrusted:urlskip`), because such a filter decides where a navigation ends.
+
+uBO's `-blocked` step (follow the link even when the service is blocked) is left out, and the filter counted under `approximated`. A link to a blocked site shows the warning page of section 8, which names the destination and offers to go there. So the user learns that the link passes a blocked service, and still gets on with one click.
+
+### 23.3 The browser rules
+
+The build writes the bundled rulesets' records to `rulesets/urlskip/<id>.json`; an update, the user's filters and a subscription carry theirs in their compile unit. The reconciler puts the records of every enabled source into one, IndexedDB `listUnits` → `urlskip`, and makes the browser rules of it (`sw/urlskip.ts`, `skipConditions` in `shared/urlskip.ts`): `redirect` for `main_frame` GET requests at priority `URLSKIP` (9), ids `SYSTEM_RULES.URLSKIP`.
+
+A redirect that passes the address on needs a `regexFilter`, and a compiled regex must fit in 2 KB. So filters with the same hosts share a rule, as alternatives, as long as `isRegexSupported` accepts the regex; two or three fit. The 242 filters of core need 128 rules. At most 200 are made (section 6); filters without a rule are counted in the Privacy tab.
+
+### 23.4 The way to the destination
+
+1. `ui/skip/index.html` reads the link from its fragment, and the records from IndexedDB. The first record that matches and whose steps end in a web address decides. The destination must be `http:` or `https:` and differ from the link.
+2. It goes on through `ui/skip/go.html`, a page in the manifest's `sandbox`: no extension APIs, no origin. A navigation started by the extension's own page counts as the extension's, and because the extension has access to the site, the request would carry the site's `SameSite=Strict` cookies. From the sandboxed page it is an ordinary request from another site, as it would have been from the service. No referrer is sent.
+3. Both steps replace the history entry, so Back leads to the page with the link.
+4. The destination is an ordinary navigation: every rule applies to it, strict blocking and popup filters included. A destination that is itself a tracking link takes the same way again.
+5. **A link that cannot be read** (the service changed its format) must still open. The page sends `urlskip.pass`; the worker records `{ tabId, host }` in `tmp.urlskip.pass`, which the reconciler turns into a session `allow` at the same priority for that host's documents in that tab, and the page opens the link itself. The entry goes when the tab closes. Blocks are above priority 9 and still apply.
+
+The page is web accessible, because a redirect target has to be. A web page can therefore send the user there, with a link of its own. It gains nothing: the destination comes from the link by the filters' steps, and a page can navigate to any address without us. In a frame the page does nothing.
+
+### 23.5 Switching it off
+
+- The Privacy tab's "Skip tracking links" (`settings.urlskip`, on when absent; part of the exported configuration). The reconciler removes the browser rules. The records stay for the warning page, and for a navigation already on its way.
+- `@@||host^$urlskip` in My filters, and turning blocking off for the service's site: the trusted-site rule is above priority 9.
+- **Private windows.** The browser does not open an extension's pages there, so the redirect would end in an error, and a rule cannot tell a private window from another. While the user allows the extension in private windows, the browser rules are left out everywhere and the Privacy tab says so.
+
+### 23.6 Limits of the first version
+
+- Only links that carry their destination. A shortener that keeps it on its server has to be asked.
+- Navigations only: an address opened by typing, a link or a script. A tracking address inside a frame is loaded as it is.
+- The logger shows these redirects as "Tracking links", without the filter's name.
+- A `$urlskip` filter names the link's address, never the page it is on.

@@ -60,3 +60,16 @@ site-b.test#@#.hz-generic
 ||pop-3p.test^$popup,3p
 ||pop-strict.test^$popup
 ||pop-strict.test^
+! Section 23: tracking links
+||go.test^*/out?url=$urlskip=?url
+||go.test^*/b64/$urlskip=/\/b64\/([^?#]+)/ -safebase64
+||go.test^*/late?$urlskip=?u +https
+||whole-go.test^$urlskip=?to
+||strict-go.test^
+||strict-go.test^$urlskip=?url
+@@||ok.go.test^$urlskip
+! Redirect rules, and an entity in a network filter
+||rr.test^
+||rr.test^$script,redirect-rule=noopjs
+@@||rr.test^$script,redirect-rule,domain=site-b.test
+||ent-ad.test^$image,domain=ent-site.*

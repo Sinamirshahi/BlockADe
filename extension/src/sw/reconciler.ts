@@ -13,6 +13,8 @@ import { getManaged, managedSettings, managedSites } from '../shared/managed.ts'
 import { getSchedules, nextBoundary, SCHEDULE_ALARM, type Schedules } from '../shared/profiles.ts';
 import { PAUSED_KEY, pausedRules } from './pause.ts';
 import { applyPopupRules } from './popups.ts';
+import { applyUrlSkipRules, PASS_KEY, passRules } from './urlskip.ts';
+import type { Sources } from './ruleSources.ts';
 import { privacyRules } from './privacy.ts';
 import { loadContentIndex } from '../shared/content.ts';
 import { DYNAMIC, inRange, SESSION, SYSTEM_RULES, type Range } from '../shared/ids.ts';
@@ -121,6 +123,7 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
   let bundledHash: string | null = null;
   let firewallHash: string | null = null;
   let popupHash: string | null = null;
+  let urlskipHash: string | null = null;
   let scriptsHash: string | null = null;
   const replaceOwner = ownerReplacer();
 
@@ -206,15 +209,22 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
     );
 
     // Popup filters (section 22): the rules the worker checks opened tabs against.
-    popupHash = await applyPopupRules(settings.popups !== false, enabledNow, bundled, userUnit, subs);
+    const sources: Sources = { enabled: enabledNow, bundled, user: userUnit, subs };
+    popupHash = await applyPopupRules(settings.popups !== false, sources);
+
+    // Tracking links (section 23): straight to their destination.
+    const skip = await applyUrlSkipRules(settings.urlskip !== false, sources);
+    urlskipHash = skip.hash;
+    await replaceOwner(SYSTEM_RULES.URLSKIP, skip.dnr);
 
     // Strict blocking of documents (section 8).
     await replaceOwner(
       SYSTEM_RULES.STRICT,
       await strictRules(settings, manifestRulesets().map((r) => r.id), enabledNow, new Map([...bundled].map(([id, u]) => [id, u.strict])), userUnit.dnr, subs.flatMap((u) => u.strict)),
     );
-    const proceed = ((await chrome.storage.local.get(PROCEED_KEY))[PROCEED_KEY] as Proceed[] | undefined) ?? [];
-    await replaceSessionOwner(SESSION.STRICT_PROCEED, proceedRules(proceed));
+    const tmp = (await chrome.storage.local.get([PROCEED_KEY, PASS_KEY])) as Record<string, Proceed[] | undefined>;
+    await replaceSessionOwner(SESSION.STRICT_PROCEED, proceedRules(tmp[PROCEED_KEY] ?? []));
+    await replaceSessionOwner(SESSION.URLSKIP_PASS, passRules(tmp[PASS_KEY] ?? []));
     // The Breakage Doctor's network probes, per tab (section 10).
     await replaceSessionOwner(SESSION.DOCTOR, doctorSessionRules(doctors));
     // "Pause on this tab" (section 11).
@@ -258,6 +268,7 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
       bundled: bundledHash,
       scripts: scriptsHash,
       popups: popupHash,
+      urlskip: urlskipHash,
     }),
     build: await buildText(),
   };

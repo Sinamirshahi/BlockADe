@@ -22,7 +22,9 @@ export const SYSTEM_RULES = {
   LIST_FETCH: { min: 10, max: 19 },
   /** Strict blocking: one rule for the user's filters, then one per enabled ruleset (Chrome enables at most 50). */
   STRICT: { min: 20, max: 79 },
-  PRIVACY: { min: 80, max: 999 },
+  PRIVACY: { min: 80, max: 699 },
+  /** Tracking links (section 23). */
+  URLSKIP: { min: 700, max: 999 },
 } as const satisfies Record<string, Range>;
 
 export const SESSION = {
@@ -30,6 +32,8 @@ export const SESSION = {
   DOCTOR: { min: 5_000, max: 9_999 },
   /** "Proceed" on the strict-blocking page, per tab and host. */
   STRICT_PROCEED: { min: 10_000, max: 10_999 },
+  /** Links the skip page could not read, per tab and host (section 23). */
+  URLSKIP_PASS: { min: 11_000, max: 11_999 },
 } as const satisfies Record<string, Range>;
 
 /** Id range of subscribed list slot k (0–15). */

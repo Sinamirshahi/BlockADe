@@ -93,7 +93,7 @@ test('a scheduled profile switch happens with the browser running and no extensi
     .toMatchObject({ activeProfile: 'focus', mode: 'basic', privacy: { blockPings: true } });
   // And applied: the profile's privacy rule and firewall rule are in force.
   await expect
-    .poll(() => sw.evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).filter((r) => (r.id >= 80 && r.id <= 999) || (r.id >= 10_000 && r.id <= 99_999)).map((r) => r.action.type)))
+    .poll(() => sw.evaluate(async () => (await chrome.declarativeNetRequest.getDynamicRules()).filter((r) => (r.id >= 80 && r.id <= 699) || (r.id >= 10_000 && r.id <= 99_999)).map((r) => r.action.type)))
     .toEqual(['block', 'block']);
 });
 

@@ -8,15 +8,14 @@ import {
   getFetchMeta,
   getListsState,
   getListsStatus,
-  getSettings,
   KEYS,
   updateListsState,
-  updateSettings,
   type FetchMeta,
   type ListsStateEntry,
   type RulesetUpdateStatus,
 } from '../../shared/storage.ts';
 import { num, t } from '../i18n.ts';
+import { useSettings } from '../useSettings.ts';
 
 const STALE = 14 * 86_400_000;
 
@@ -28,7 +27,8 @@ export function needsAttention(status: Record<string, RulesetUpdateStatus>, auto
 }
 
 export function ListUpdates({ index, version }: { index: RulesetIndex; version: number }) {
-  const [auto, setAuto] = useState(true);
+  const [settings, change] = useSettings(version);
+  const auto = settings.listUpdates !== 'manual';
   const [status, setStatus] = useState<Record<string, RulesetUpdateStatus>>({});
   const [state, setState] = useState<Record<string, ListsStateEntry>>({});
   const [meta, setMeta] = useState<Record<string, FetchMeta>>({});
@@ -38,7 +38,6 @@ export function ListUpdates({ index, version }: { index: RulesetIndex; version: 
 
   useEffect(() => {
     void (async () => {
-      setAuto((await getSettings()).listUpdates !== 'manual');
       setStatus(await getListsStatus());
       setState(await getListsState());
       setMeta(await getFetchMeta());
@@ -98,11 +97,7 @@ export function ListUpdates({ index, version }: { index: RulesetIndex; version: 
       <h2>{t('updatesTitle')}</h2>
       <div class="row">
         <label class="setting">
-          <input type="checkbox" data-testid="updates-auto" checked={auto} onChange={(e) => {
-              const v = (e.target as HTMLInputElement).checked;
-              setAuto(v);
-              void updateSettings({ listUpdates: v ? 'auto' : 'manual' });
-            }} />
+          <input type="checkbox" data-testid="updates-auto" checked={auto} onChange={(e) => change({ listUpdates: (e.target as HTMLInputElement).checked ? 'auto' : 'manual' })} />
           <span>{t('updatesAuto')}</span>
         </label>
         <button type="button" class="primary" data-testid="updates-now" disabled={busy} onClick={() => void updateNow()}>

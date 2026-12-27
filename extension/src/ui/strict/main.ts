@@ -2,20 +2,17 @@
 // A navigation to a host that a list blocks as a whole lands here; the
 // blocked URL is in the fragment, the list in ?r=.
 
+import { idbGet } from '../../shared/idb.ts';
 import { loadRulesetIndex } from '../../shared/rulesets.ts';
+import { webHost } from '../../shared/urlPattern.ts';
+import { skipTarget, URLSKIP_UNIT, type UrlSkipRules } from '../../shared/urlskip.ts';
 import { t } from '../i18n.ts';
 
 for (const el of document.querySelectorAll<HTMLElement>('[data-i18n]')) el.textContent = t(el.dataset['i18n']!);
 
 const blocked = location.hash.slice(1);
 const source = new URLSearchParams(location.search).get('r') ?? '';
-let host = '';
-try {
-  const u = new URL(blocked);
-  if (u.protocol === 'http:' || u.protocol === 'https:') host = u.hostname;
-} catch {
-  /* not a URL */
-}
+const host = webHost(blocked);
 
 // In a tab a page opened, this may be a popup: the worker then closes the tab (section 22).
 if (window.top === window && host) void chrome.runtime.sendMessage({ type: 'popup.check', url: blocked }).catch(() => undefined);
@@ -25,6 +22,22 @@ void (async () => {
   const title =
     source === 'user' ? t('strictSourceUser') : source === 'subscriptions' ? t('strictSourceSubscriptions') : ((await loadRulesetIndex()).rulesets.find((r) => r.id === source)?.title ?? source);
   document.getElementById('reason')!.textContent = t('strictReason', host || blocked, title);
+})();
+
+// A tracking link that carries its destination (section 23): the page can go straight there.
+void (async () => {
+  const rules = await idbGet<UrlSkipRules>('listUnits', URLSKIP_UNIT).catch(() => undefined);
+  const target = rules && skipTarget(rules.sets.flatMap((s) => s.rules), blocked);
+  if (!target) return;
+  const leads = document.getElementById('leads')!;
+  leads.textContent = t('strictLeads', target);
+  leads.hidden = false;
+  const skip = document.getElementById('skip')!;
+  skip.textContent = t('strictSkip', webHost(target));
+  skip.hidden = false;
+  skip.addEventListener('click', (ev) => {
+    if (ev.isTrusted && window.top === window) location.replace(`${chrome.runtime.getURL('ui/skip/go.html')}#${target}`);
+  });
 })();
 
 const fail = (msg: string) => {

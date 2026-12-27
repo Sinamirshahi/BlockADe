@@ -13,6 +13,8 @@ import { firstRun } from './firstRun.ts';
 import { ALARM } from './lists/apply.ts';
 import { runUpdate } from './lists/update.ts';
 import { PROCEED_KEY, type Proceed } from './strict.ts';
+import { PASS_KEY } from './urlskip.ts';
+import { webHost } from '../shared/urlPattern.ts';
 import { endSession, MENU_ID, onToolMessage, startTool, TOOLS, type Hints, type ToolName } from './tools.ts';
 
 async function enableBadge(): Promise<void> {
@@ -77,6 +79,9 @@ const extensionBase = (): string => chrome.runtime.getURL('/');
  *   checked against the popup filters (section 22). It can only close its own
  *   tab, and the address is the browser's, not the message's.
  * - `popup.check` (the strict-blocking page): the same, for the address it stands for.
+ * - `strict.proceed`, `strict.exempt` (the strict-blocking page): open the site in this tab, or always.
+ * - `urlskip.pass` (the page for tracking links, section 23): it could not read
+ *   the link; links on that host go to the host itself in this tab.
  */
 export function onMessage(msg: unknown, sender: chrome.runtime.MessageSender, sendResponse: (r: unknown) => void): boolean {
   const m = msg as { type?: string; css?: unknown; previous?: unknown; keys?: unknown } | null;
@@ -102,26 +107,21 @@ export function onMessage(msg: unknown, sender: chrome.runtime.MessageSender, se
     })();
     return true;
   }
-  if (m?.type === 'strict.proceed' || m?.type === 'strict.exempt') {
+  if (m?.type === 'strict.proceed' || m?.type === 'strict.exempt' || m?.type === 'urlskip.pass') {
     if (!trusted) return false;
     const tabId = sender.tab?.id;
-    let host = '';
-    try {
-      const u = new URL(String((msg as { url?: unknown }).url));
-      if (u.protocol === 'http:' || u.protocol === 'https:') host = u.hostname;
-    } catch {
-      /* not a URL */
-    }
-    if (!host || (m.type === 'strict.proceed' && tabId === undefined)) return false;
+    const host = webHost(String((msg as { url?: unknown }).url));
+    if (!host || (m.type !== 'strict.exempt' && tabId === undefined)) return false;
     void (async () => {
-      if (m.type === 'strict.proceed') {
-        const cur = ((await chrome.storage.local.get(PROCEED_KEY))[PROCEED_KEY] as Proceed[] | undefined) ?? [];
-        if (!cur.some((p) => p.tabId === tabId && p.host === host)) await chrome.storage.local.set({ [PROCEED_KEY]: [...cur, { tabId: tabId!, host }] });
-      } else {
+      if (m.type === 'strict.exempt') {
         const s = await getSettings();
         await updateSettings({ strictExempt: [...new Set([...(s.strictExempt ?? []), host])].sort() });
+      } else {
+        const key = m.type === 'urlskip.pass' ? PASS_KEY : PROCEED_KEY;
+        const cur = ((await chrome.storage.local.get(key))[key] as Proceed[] | undefined) ?? [];
+        if (!cur.some((p) => p.tabId === tabId && p.host === host)) await chrome.storage.local.set({ [key]: [...cur, { tabId: tabId!, host }] });
       }
-      const status = await reconcile('strict');
+      const status = await reconcile(m.type!);
       sendResponse({ ok: !status.error, ...(status.error ? { error: status.error } : {}) });
     })();
     return true;
@@ -211,7 +211,7 @@ export function onCommand(command: string, tab?: chrome.tabs.Tab): void {
   if (tool && tab?.id !== undefined) void startTool(tool, tab.id);
 }
 
-/** A closed tab's session and its "Proceed" exceptions go with it. */
+/** A closed tab's session goes with it, and what the user or the skip page let through in it. */
 export function onTabRemoved(tabId: number): void {
   void endSession(tabId);
   void forgetPopups(tabId).catch(() => undefined);
@@ -222,15 +222,14 @@ export function onTabRemoved(tabId: number): void {
     if (paused.includes(tabId)) await chrome.storage.local.set({ [PAUSED_KEY]: paused.filter((t) => t !== tabId) });
   })();
   void (async () => {
-    const cur = ((await chrome.storage.local.get(PROCEED_KEY))[PROCEED_KEY] as Proceed[] | undefined) ?? [];
-    if (cur.some((p) => p.tabId === tabId)) {
-      await chrome.storage.local.set({ [PROCEED_KEY]: cur.filter((p) => p.tabId !== tabId) });
-      await reconcile('tab-closed');
-    }
+    const cur = (await chrome.storage.local.get([PROCEED_KEY, PASS_KEY])) as Record<string, Proceed[]>;
+    const left = Object.entries(cur).filter(([, list]) => list.some((p) => p.tabId === tabId));
+    if (!left.length) return;
+    await chrome.storage.local.set(Object.fromEntries(left.map(([k, list]) => [k, list.filter((p) => p.tabId !== tabId)])));
+    await reconcile('tab-closed');
   })();
 }
 
-/** The list-update alarm (DESIGN.md section 21.2). */
 /**
  * Activates the profile the schedules want now, if it is not the active one
  * (section 11). Run at each window boundary (the alarm), at browser start and

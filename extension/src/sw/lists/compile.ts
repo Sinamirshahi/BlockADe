@@ -11,6 +11,7 @@ import { bundledUpdateRange } from '../../shared/ids.ts';
 import { cosmeticDelta, networkDelta, ruleKey, scriptletsChanged, type CosmeticSource, type Delta, type ScriptletLike } from '../../shared/listDelta.ts';
 import { joinParts, resolveIncludes } from '../../shared/listText.ts';
 import type { PopupRule } from '../../shared/popup.ts';
+import type { UrlSkipRule } from '../../shared/urlskip.ts';
 import { getFetchMeta, getListsState, getListsStatus, KEYS, type RulesetUpdateStatus } from '../../shared/storage.ts';
 import { strictHosts } from '../../shared/strict.ts';
 import { sha256Hex } from '../../shared/userFilters.ts';
@@ -36,10 +37,12 @@ export interface BundledUnit {
   strict: string[];
   /** The updated popup rules, all of them (section 22). */
   popup: PopupRule[];
+  /** The updated tracking-link rules, all of them (section 23). */
+  urlskip: UrlSkipRule[];
   counts: NonNullable<RulesetUpdateStatus['counts']>;
 }
 
-const FORMAT = 4;
+const FORMAT = 5;
 
 async function packagedJson<T>(path: string, gzip = false): Promise<T> {
   const res = await fetch(chrome.runtime.getURL(path));
@@ -101,6 +104,7 @@ async function compileUpdate(rs: CatalogRuleset, texts: Record<string, string>, 
       ...(changedScriptlets ? { scriptlets: result.content.scriptlets } : {}),
       strict: strictHosts(result.dnr),
       popup: result.content.popup,
+      urlskip: result.content.urlskip,
       counts: {
         added: net.add.length,
         disabled: net.disable.length,

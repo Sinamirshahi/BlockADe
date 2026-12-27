@@ -41,10 +41,10 @@ impl Resources {
         Resources { by_name }
     }
 
-    /// Looks up a `redirect=` value; a `:priority` suffix is ignored.
+    /// Looks up a `redirect=` value; the rank (`name:5`) is not part of it.
     pub fn get(&self, name: &str) -> Option<&(String, Vec<ResourceType>)> {
         let base = match name.rsplit_once(':') {
-            Some((b, p)) if !p.is_empty() && p.bytes().all(|c| c.is_ascii_digit()) => b,
+            Some((b, p)) if p.parse::<i32>().is_ok() => b,
             _ => name,
         };
         self.by_name.get(base)

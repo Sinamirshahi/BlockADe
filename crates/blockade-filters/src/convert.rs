@@ -6,6 +6,7 @@
 //! 6. A transform redirect never matches its own output.
 //! 7. Every emitted rule is valid in Chromium.
 
+use crate::entities;
 use crate::network::{DomainList, Modifier, NetworkFilter, Party, Pattern};
 use crate::resources::Resources;
 use blockade_dnr::*;
@@ -14,10 +15,20 @@ use blockade_dnr::*;
 pub mod priority {
     pub const BLOCK: u32 = 10;
     pub const REDIRECT: u32 = 11;
+    /// A redirect with a positive rank (`redirect=name:5`): it wins over one without.
+    pub const REDIRECT_RANKED: u32 = 12;
+    /// `@@…$redirect-rule`: a block above the redirects, so the request is blocked and not redirected.
+    pub const REDIRECT_EXCEPTION: u32 = 13;
     pub const EXCEPTION: u32 = 20;
     pub const MODIFIER: u32 = 25;
     pub const IMPORTANT_BLOCK: u32 = 30;
-    pub const IMPORTANT_REDIRECT: u32 = 31;
+}
+
+/// How far a redirect to `name` stands above the block it replaces: uBlock
+/// Origin's optional rank (`name:5`) makes it win over a redirect without one.
+pub(crate) fn redirect_step(name: &str) -> u32 {
+    let ranked = name.rsplit_once(':').is_some_and(|(_, n)| n.parse::<i32>().is_ok_and(|n| n > 0));
+    if ranked { priority::REDIRECT_RANKED - priority::BLOCK } else { priority::REDIRECT - priority::BLOCK }
 }
 
 /// A rule before ids are assigned.
@@ -46,7 +57,7 @@ const FRAMES: [ResourceType; 2] = [ResourceType::MainFrame, ResourceType::SubFra
 const REMOVEPARAM_DEFAULT: [ResourceType; 3] = [ResourceType::MainFrame, ResourceType::SubFrame, ResourceType::Xmlhttprequest];
 
 /// The filter's resource types: None means "no type condition" (all but main_frame).
-fn resource_types(f: &NetworkFilter) -> Result<Option<Vec<ResourceType>>, String> {
+pub(crate) fn resource_types(f: &NetworkFilter) -> Result<Option<Vec<ResourceType>>, String> {
     if f.only_unsupported_types {
         return Err("type-unsupported-only".into());
     }
@@ -65,10 +76,15 @@ fn domains_condition(list: &DomainList, what: &str) -> Result<(Option<Vec<String
     if list.exclude_entities > 0 {
         return Err(format!("{what}-negated-entity"));
     }
-    if list.include_entities > 0 && list.include.is_empty() {
-        return Err(format!("{what}-entity-only"));
+    let mut inc = list.include.clone();
+    for e in &list.entities {
+        inc.extend(entities::expand(e));
     }
-    let inc = (!list.include.is_empty()).then(|| list.include.clone());
+    if !list.entities.is_empty() {
+        inc.sort();
+        inc.dedup();
+    }
+    let inc = (!inc.is_empty()).then_some(inc);
     let exc = (!list.exclude.is_empty()).then(|| list.exclude.clone());
     Ok((inc, exc))
 }
@@ -79,7 +95,7 @@ pub(crate) fn base_condition(f: &NetworkFilter) -> Result<Condition, String> {
     match &f.pattern {
         Pattern::Any => {}
         Pattern::Host(h) => {
-            if f.to.include.is_empty() && f.to.include_entities == 0 {
+            if f.to.include.is_empty() && f.to.entities.is_empty() {
                 c.request_domains = Some(vec![h.clone()]);
             } else {
                 c.url_filter = Some(format!("||{h}^"));
@@ -172,6 +188,14 @@ fn with_types(c: &Condition, types: Option<Vec<ResourceType>>) -> Condition {
     c
 }
 
+/// A redirect to a packaged resource.
+pub(crate) fn redirect_to(path: &str) -> Action {
+    Action {
+        redirect: Some(Redirect { extension_path: Some(path.to_string()), transform: None, url: None, regex_substitution: None }),
+        ..Action::of(ActionType::Redirect)
+    }
+}
+
 fn draft(priority: u32, action: Action, condition: Condition) -> Draft {
     Draft { priority, action, condition }
 }
@@ -225,7 +249,8 @@ fn convert_modifier(f: &NetworkFilter, m: &Modifier, base: &Condition, types: Op
         return Err("modifier-exception".into());
     }
     match m {
-        Modifier::RedirectRule(_) => Err("redirect-rule".into()),
+        // Both are taken out by the caller before this point.
+        Modifier::RedirectRule(_) | Modifier::UrlSkip(_) => Err("modifier-misplaced".into()),
         Modifier::Redirect(name) => {
             if !o.trusted {
                 return Err("untrusted:redirect".into());
@@ -238,21 +263,12 @@ fn convert_modifier(f: &NetworkFilter, m: &Modifier, base: &Condition, types: Op
             if is_unconstrained(base, &types) {
                 return Err("pattern-matches-everything".into());
             }
-            let (pb, pr) = if f.important {
-                (priority::IMPORTANT_BLOCK, priority::IMPORTANT_REDIRECT)
-            } else {
-                (priority::BLOCK, priority::REDIRECT)
-            };
-            // redirect= also blocks (uBO semantics); the redirect wins one step higher.
+            let pb = if f.important { priority::IMPORTANT_BLOCK } else { priority::BLOCK };
+            let pr = pb + redirect_step(name);
+            // redirect= also blocks (uBO semantics); the redirect wins one or two steps higher.
             let mut out = vec![draft(p0 + pb, Action::of(ActionType::Block), with_types(base, types))];
             if !redirect_types.is_empty() {
-                let action = Action {
-                    kind: ActionType::Redirect,
-                    redirect: Some(Redirect { extension_path: Some(path.clone()), transform: None, url: None, regex_substitution: None }),
-                    request_headers: None,
-                    response_headers: None,
-                };
-                out.push(draft(p0 + pr, action, with_types(base, Some(redirect_types))));
+                out.push(draft(p0 + pr, redirect_to(path), with_types(base, Some(redirect_types))));
             }
             Ok(out)
         }

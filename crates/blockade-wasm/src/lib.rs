@@ -222,6 +222,7 @@ struct Preview<'a> {
     scriptlets: &'a [blockade_filters::SourcedScriptlet],
     cosmetic_off: &'a [blockade_filters::CosmeticOff],
     popup: &'a [blockade_filters::SourcedPopup],
+    urlskip: &'a [blockade_filters::SourcedUrlSkip],
 }
 
 /// Native core of `validateFilter`, also used by `cargo test`.
@@ -243,7 +244,8 @@ pub fn validate_json(line: &str, options_json: &str) -> Result<String, String> {
         Some(i) => (i.state, i.reason),
         None => ("dropped", Some("not-a-filter".to_string())),
     };
-    let preview = Preview { dnr: &unit.dnr, hide: &unit.content.hide, scriptlets: &unit.content.scriptlets, cosmetic_off: &unit.content.cosmetic_off, popup: &unit.content.popup };
+    let c = &unit.content;
+    let preview = Preview { dnr: &unit.dnr, hide: &c.hide, scriptlets: &c.scriptlets, cosmetic_off: &c.cosmetic_off, popup: &c.popup, urlskip: &c.urlskip };
     let v = Validation { kind, status, reason, scope, preview: Some(preview) };
     serde_json::to_string(&v).map_err(|e| e.to_string())
 }

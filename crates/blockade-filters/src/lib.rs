@@ -13,12 +13,15 @@
 
 pub mod convert;
 pub mod cosmetic;
+pub mod entities;
 pub mod lines;
 pub mod merge;
 pub mod network;
 pub mod popup;
 pub mod preprocess;
+pub mod redirect_rule;
 pub mod resources;
+pub mod urlskip;
 
 use convert::{ConvertOptions, Draft};
 use blockade_dnr::Rule;
@@ -122,6 +125,8 @@ pub struct Report {
     pub scriptlet_out: usize,
     /// Popup rules compiled into content data (`$popup`, DESIGN.md section 22).
     pub popup_out: usize,
+    /// Link rules compiled into content data (`$urlskip`, DESIGN.md section 23).
+    pub urlskip_out: usize,
     /// Rules saved by merging.
     pub merged: usize,
     /// Filters not compiled yet (cosmetic, scriptlet, cosmetic-exception options): kind -> count.
@@ -170,8 +175,19 @@ pub struct SourcedPopup {
     pub src: String,
 }
 
+/// A `$urlskip` rule with the filter it came from.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourcedUrlSkip {
+    #[serde(flatten)]
+    pub rule: urlskip::UrlSkipRule,
+    pub text: String,
+    /// "list:line".
+    pub src: String,
+}
+
 /// What declarativeNetRequest cannot do: the build turns it into content
-/// scripts, and the popup rules into data for the worker.
+/// scripts, and the popup and link rules into data for the worker.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Content {
@@ -180,6 +196,7 @@ pub struct Content {
     pub scriptlets: Vec<SourcedScriptlet>,
     pub cosmetic_off: Vec<CosmeticOff>,
     pub popup: Vec<SourcedPopup>,
+    pub urlskip: Vec<SourcedUrlSkip>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -384,6 +401,25 @@ pub fn compile(lists: &[ListSource], opts: &CompileOptions) -> CompileUnit {
     // against the filters they target (DESIGN.md section 5, rule 3).
     let copts = ConvertOptions { priority_offset: opts.priority_offset, trusted: opts.trusted, resources: &opts.resources };
     let mut drafts: Vec<SourcedDraft> = Vec::new();
+    // `$redirect-rule` depends on the blocks (converted last), `$urlskip` is content data.
+    let known = redirect_rule::known_hosts(kept.iter().map(|p| &p.filter));
+    let (redirect_rules, kept): (Vec<Parsed>, Vec<Parsed>) = kept.into_iter().partition(|p| matches!(p.filter.modifier, Some(Modifier::RedirectRule(_))));
+    let (url_skips, kept): (Vec<Parsed>, Vec<Parsed>) = kept.into_iter().partition(|p| matches!(p.filter.modifier, Some(Modifier::UrlSkip(_))));
+    let mut seen_urlskip: HashSet<urlskip::UrlSkipRule> = HashSet::new();
+    for p in url_skips {
+        match urlskip::convert_urlskip(&p.filter, &copts) {
+            Ok((rule, blocked)) => {
+                if blocked {
+                    *report.approximated.entry("urlskip-blocked".into()).or_default() += 1;
+                }
+                if seen_urlskip.insert(rule.clone()) {
+                    report.urlskip_out += 1;
+                    content.urlskip.push(SourcedUrlSkip { rule, text: p.source.text.clone(), src: format!("{}:{}", p.source.list, p.source.line) });
+                }
+            }
+            Err(reason) => push_drop(&mut dropped, &p.source, reason, p.filter.exception),
+        }
+    }
     let (mod_exceptions, mut kept): (Vec<Parsed>, Vec<Parsed>) = kept.into_iter().partition(|p| p.filter.exception && p.filter.modifier.is_some());
     let mut cancelled: HashSet<usize> = HashSet::new();
     let mut extra_exclusions: HashMap<usize, Vec<String>> = HashMap::new();
@@ -396,7 +432,7 @@ pub fn compile(lists: &[ListSource], opts: &CompileOptions) -> CompileUnit {
             if e.filter.domains.is_empty() {
                 cancelled.insert(i);
                 applied = true;
-            } else if e.filter.domains.exclude.is_empty() && e.filter.domains.include_entities == 0 && t.filter.domains.include.is_empty() && t.filter.domains.include_entities == 0 {
+            } else if e.filter.domains.exclude.is_empty() && e.filter.domains.entities.is_empty() && t.filter.domains.include.is_empty() && t.filter.domains.entities.is_empty() {
                 extra_exclusions.entry(i).or_default().extend(e.filter.domains.include.iter().cloned());
                 applied = true;
             }
@@ -456,6 +492,9 @@ pub fn compile(lists: &[ListSource], opts: &CompileOptions) -> CompileUnit {
         }
         match convert::convert(&p.filter, &copts) {
             Ok(ds) => {
+                if !p.filter.domains.entities.is_empty() || !p.filter.to.entities.is_empty() {
+                    *report.approximated.entry("entity-expanded".into()).or_default() += 1;
+                }
                 if let Some(re) = ds.iter().find_map(|d| d.condition.regex_filter.as_ref()) {
                     if let Some(why) = opts.rejected_regex.get(re) {
                         push_drop(&mut dropped, &p.source, format!("regex-chromium:{why}"), p.filter.exception);
@@ -473,6 +512,19 @@ pub fn compile(lists: &[ListSource], opts: &CompileOptions) -> CompileUnit {
             }
             Err(reason) => push_drop(&mut dropped, &p.source, reason, p.filter.exception),
         }
+    }
+
+    if !redirect_rules.is_empty() {
+        let blocks = redirect_rule::Blocks::new(drafts.iter().map(|d| &d.draft));
+        let filters: Vec<(NetworkFilter, SourceRef)> = redirect_rules.into_iter().map(|p| (p.filter, p.source)).collect();
+        let r = redirect_rule::convert(&filters, &blocks, &known, &copts);
+        for (source, reason, exception) in r.dropped {
+            push_drop(&mut dropped, &source, reason, exception);
+        }
+        if r.known_only > 0 {
+            report.approximated.insert("redirect-rule-known-hosts".into(), r.known_only);
+        }
+        drafts.extend(r.drafts);
     }
 
     let before = drafts.len();

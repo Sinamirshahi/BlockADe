@@ -8,6 +8,7 @@ import { getListsStatus, getSettings, getSites, getStatus, setSite, updateSettin
 import { DEFAULT_MODES, defaultMode, modeOf, switchesFor } from '../../shared/modes.ts';
 import { desiredRulesets } from '../../sw/desired.ts';
 import { num, t } from '../i18n.ts';
+import { useSettings } from '../useSettings.ts';
 import { MyFilters } from './filters.tsx';
 import { FirewallTab } from './firewall.tsx';
 import { ToolsTab } from './tools.tsx';
@@ -146,11 +147,10 @@ const GROUPS = ['default', 'privacy', 'annoyances', 'regions'] as const;
 
 function SitesTab({ version }: { version: number }) {
   const [sites, setSites] = useState<Sites>({});
-  const [settings, setSettingsState] = useState<Settings>({ schemaVersion: 1 });
+  const [settings, change] = useSettings(version);
   const [input, setInput] = useState('');
   const [error, setError] = useState(false);
   useEffect(() => void getSites().then(setSites), [version]);
-  useEffect(() => void getSettings().then(setSettingsState), [version]);
 
   const off = Object.keys(sites)
     .filter((k) => sites[k]?.network === false)
@@ -207,9 +207,7 @@ function SitesTab({ version }: { version: number }) {
       <label class="setting">
         <span>{t('settingsDefaultMode')}</span>{' '}
         <select data-testid="default-mode" value={defaultMode(settings)} onChange={(e) => {
-            const v = (e.target as HTMLSelectElement).value as 'basic' | 'standard' | 'complete';
-            setSettingsState({ ...settings, mode: v });
-            void updateSettings({ mode: v });
+            change({ mode: (e.target as HTMLSelectElement).value as 'basic' | 'standard' | 'complete' });
           }}>
           {DEFAULT_MODES.map((m) => (
             <option key={m} value={m}>
@@ -221,19 +219,11 @@ function SitesTab({ version }: { version: number }) {
       <p class="muted">{t(`modeHelp_${defaultMode(settings)}`)}</p>
       <div class="settings-rows">
         <label class="setting">
-          <input type="checkbox" data-testid="strict-blocking" checked={settings.strictBlocking !== false} onChange={(e) => {
-              const v = (e.target as HTMLInputElement).checked;
-              setSettingsState({ ...settings, strictBlocking: v });
-              void updateSettings({ strictBlocking: v });
-            }} />
+          <input type="checkbox" data-testid="strict-blocking" checked={settings.strictBlocking !== false} onChange={(e) => change({ strictBlocking: (e.target as HTMLInputElement).checked })} />
           <span>{t('settingsStrict')}</span>
         </label>
         <label class="setting">
-          <input type="checkbox" data-testid="popups" checked={settings.popups !== false} onChange={(e) => {
-              const v = (e.target as HTMLInputElement).checked;
-              setSettingsState({ ...settings, popups: v });
-              void updateSettings({ popups: v });
-            }} />
+          <input type="checkbox" data-testid="popups" checked={settings.popups !== false} onChange={(e) => change({ popups: (e.target as HTMLInputElement).checked })} />
           <span>{t('settingsPopups')}</span>
         </label>
       </div>
@@ -244,7 +234,7 @@ function SitesTab({ version }: { version: number }) {
             {(settings.strictExempt ?? []).map((h) => (
               <li key={h}>
                 <span>{h}</span>{' '}
-                <button type="button" onClick={() => void updateSettings({ strictExempt: (settings.strictExempt ?? []).filter((x) => x !== h) })}>
+                <button type="button" onClick={() => change({ strictExempt: (settings.strictExempt ?? []).filter((x) => x !== h) })}>
                   {t('settingsExemptRemove')}
                 </button>
               </li>

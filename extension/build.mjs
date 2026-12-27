@@ -78,6 +78,7 @@ await esbuild.build({
     'ui/popup/main': 'src/ui/popup/main.tsx',
     'ui/dashboard/main': 'src/ui/dashboard/main.tsx',
     'ui/strict/main': 'src/ui/strict/main.ts',
+    'ui/skip/main': 'src/ui/skip/main.ts',
     'ui/logger/main': 'src/ui/logger/main.tsx',
     'ui/doctor/main': 'src/ui/doctor/main.tsx',
     // The Analyzer's Web Worker (module worker; DESIGN.md section 9).
@@ -94,6 +95,7 @@ await esbuild.build({
     'content/cosmetic': 'src/content/cosmetic.ts',
     'content/tools': 'src/content/tools/index.ts',
     'ui/logger/boot': 'src/ui/logger/boot.ts',
+    'ui/skip/go': 'src/ui/skip/go.ts',
     'content/gpc': 'src/content/gpc.ts',
     ...(isTest ? { 'test/content-probe': 'test/fixtures/content-probe.ts' } : {}),
   },
@@ -195,10 +197,13 @@ for (const r of ruleResources) {
   await writeFile(path.join(outdir, 'rulesets', 'strict', `${r.id}.json`), JSON.stringify(strictHosts(rules)));
 }
 
-// Popup filters (section 22): per ruleset, the rules the worker checks opened tabs against.
-await mkdir(path.join(outdir, 'rulesets', 'popup'), { recursive: true });
-for (const { id, content } of contentSources) {
-  if (content.popup?.length) await writeFile(path.join(outdir, 'rulesets', 'popup', `${id}.json`), JSON.stringify(content.popup));
+// Popup filters (section 22) and tracking links (section 23): per ruleset, the
+// rules that the worker and the extension's pages apply themselves.
+for (const kind of ['popup', 'urlskip']) {
+  await mkdir(path.join(outdir, 'rulesets', kind), { recursive: true });
+  for (const { id, content } of contentSources) {
+    if (content[kind]?.length) await writeFile(path.join(outdir, 'rulesets', kind, `${id}.json`), JSON.stringify(content[kind]));
+  }
 }
 
 // For list updates (section 21): the scriptlet registry as data, so the worker
@@ -209,7 +214,7 @@ await mkdir(path.join(outdir, 'scriptlets'), { recursive: true });
 await writeFile(path.join(outdir, 'scriptlets', 'registry.json'), JSON.stringify(registryToData(registry, registry.aliases)));
 await mkdir(path.join(outdir, 'content', 'source'), { recursive: true });
 let sourceBytes = 0;
-for (const { id, content: { popup: _popup, ...content } } of contentSources) {
+for (const { id, content: { popup: _popup, urlskip: _urlskip, ...content } } of contentSources) {
   const gz = gzipSync(JSON.stringify(content), { level: 9 });
   sourceBytes += gz.length;
   await writeFile(path.join(outdir, 'content', 'source', `${id}.json.gz`), gz);
