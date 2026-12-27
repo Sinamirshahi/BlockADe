@@ -90,6 +90,11 @@ describe('configuration as text', () => {
     expect(next.settings).toEqual(cur.settings);
     expect(next.firewall).toEqual(cur.firewall);
     expect(next.subscriptions.map((s) => s.url)).toEqual(['https://lists.example/l.txt']);
+    // An export from before the new name (0.2.0 and older) is the same thing.
+    expect(text).toContain('"blockade-config"');
+    const old = parseImport(text.replace('"blockade-config"', '"earlier-config"')) as ImportPlan;
+    expect(old).toMatchObject({ source: 'blockade', skipped: [] });
+    expect(diffPlan(cur, old)).toEqual([]);
   });
 
   it('checks what it reads, and says what it left out', () => {

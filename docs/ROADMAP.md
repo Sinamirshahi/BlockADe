@@ -401,7 +401,7 @@ Acceptance:
 
 ## M11. Updates and releases
 
-**Status: done, 2026-12-27.** Tests: `extension/test/e2e/m11/update.spec.ts` (3), `extension/test/unit/release.test.ts`, `extension/test/unit/updater.test.ts`. The updater was also run against the real release 0.1.0. The browser facts are from `node scripts/m11/reload-probe.mjs` (VERIFIED.md, "Updates").
+**Status: done, 2026-12-27.** Tests: `extension/test/e2e/m11/update.spec.ts` (3), `extension/test/unit/release.test.ts`, `extension/test/unit/updater.test.ts`. The updater was also run against the real releases 0.1.0 and 0.2.0; 0.2.0 is the first release GitHub Actions made (all tests in 7 minutes, the release in 10). The browser facts are from `node scripts/m11/reload-probe.mjs` (VERIFIED.md, "Updates").
 
 Scope: DESIGN.md section 24.
 

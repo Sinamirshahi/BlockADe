@@ -9,6 +9,7 @@ import { FirewallMatrix } from './firewall.tsx';
 import { openLogger } from '../openLogger.ts';
 import { openDoctor } from '../openDoctor.ts';
 import { PAUSED_KEY } from '../../sw/pause.ts';
+import { Name } from '../components/name.tsx';
 import { HelpDot, Tip } from '../components/tip.tsx';
 import { AppUpdateNotice } from '../components/appUpdate.tsx';
 import { IconEye, IconList, IconPause, IconPlay, IconPower, IconPulse, IconSliders, IconTarget, IconZap } from '../components/icons.tsx';
@@ -157,7 +158,7 @@ function Popup() {
       <header>
         <h1 class="brand">
           <img src="../../icons/logo.svg" alt="" width="26" height="26" />
-          The BlockADe
+          <Name />
         </h1>
         <nav class="icons" aria-label={t('popupNav')}>
           <Tip text={t('tipLogger')} align="end">

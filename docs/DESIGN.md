@@ -1,6 +1,6 @@
 # The BlockADe: design
 
-Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22); v1.8 (Claude Opus, same day) adds redirect rules and entities to the network filters (section 5) and tracking links (section 23), and updates of the extension itself (section 24). M0 to M11 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
+Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22); v1.8 (Claude Opus, same day) adds redirect rules and entities to the network filters (section 5) and tracking links (section 23), and updates of the extension itself (section 24); v1.9 (Claude Opus, same day) gives the project its new name and logo (24.8). M0 to M11 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
 
 Two markers appear throughout:
 
@@ -11,7 +11,7 @@ Two markers appear throughout:
 
 A Manifest V3 content blocker for Chromium-based browsers (Chrome, Edge, Brave, Opera, Vivaldi). It reads the filter lists and filter syntax that uBlock Origin reads (EasyList, uBO filters, AdGuard-style lists) and enforces them through the browser's declarative APIs.
 
-The name: a blockade with an AD in it, the only one that gets through. Every request the browser makes passes one place where the user decides what gets through.
+The name: a blockade with an AD in it, the only one that gets through. Every request the browser makes passes one place where the user decides what gets through. It is written "The BlockADe", in file and package names `blockade`. Section 24.8 says how data from before the name is recognised. ("Full Blockade", section 11, is the text-only mode.)
 
 Baseline features (parity with a good MV3 blocker): network blocking from bundled lists (regional and annoyance lists included, section 20), cosmetic filtering, scriptlet injection, redirect resources, popup filters (section 22), tracking links opened at their destination (section 23), user filters, custom list subscriptions, lists that update in the browser automatically and on request (section 21), element picker and zapper started from the popup, the right-click menu or a shortcut, per-site on/off.
 
@@ -1444,3 +1444,15 @@ An update is as trustworthy as the GitHub account that publishes it. The checksu
 - Between the new files and the reload, at most half an hour while the browser runs, new pages work with the old worker.
 - "Developer mode" must stay on, as for every extension loaded from a folder: with it off, a reload leaves the extension disabled.
 - Version 0.1.0 has none of this: the first update from it needs "Reload" on the extension's card.
+
+### 24.8 The new name
+
+The project got its name with version 0.3.0 (2026-12-27); the repository, the packages, the crates, the scripts and the archive are named after it. Data from before keeps working, and is recognised by its form:
+
+- an exported configuration is imported whatever word stands before `-config` in its `format` (`shared/configText.ts`);
+- the updater script accepts a folder whose `rulesets/index.json` is one of ours (`scripts/updater.mjs`);
+- since 0.3.1 the IndexedDB database is called `blockade`. When it is first made, it takes over what a database of another name holds, and deletes that one (`shared/idb.ts`). If that fails, lists are downloaded and compiled again.
+
+The prefix `hz` in ids, message types and test variables is only an abbreviation.
+
+Version 0.2.0 does not announce 0.3.0 or later: it looks for an archive under another name.

@@ -12,10 +12,49 @@ const STORES: Store[] = ['listUnits', 'listText', 'analyzerCache', 'journal'];
 // Rebuildable cache: one connection per context.
 let opened: Promise<IDBDatabase> | undefined;
 
+const done = <T>(req: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+
+/**
+ * Versions up to 0.3.0 stored the same data in a database of another name
+ * (section 24.8). Run once, when this one has just been made: it takes over what
+ * is there, without replacing anything newer, and deletes the old database.
+ */
+async function takeOver(db: IDBDatabase): Promise<void> {
+  for (const { name } of await indexedDB.databases()) {
+    if (!name || name === DB_NAME) continue;
+    const old = await done(indexedDB.open(name));
+    try {
+      for (const store of STORES.filter((s) => old.objectStoreNames.contains(s))) {
+        const from = old.transaction(store, 'readonly').objectStore(store);
+        const [keys, values] = await Promise.all([done(from.getAllKeys()), done(from.getAll())]);
+        const tx = db.transaction(store, 'readwrite');
+        const into = tx.objectStore(store);
+        const present = new Set((await done(into.getAllKeys())).map(String));
+        keys.forEach((k, i) => {
+          if (!present.has(String(k))) into.put(values[i], k);
+        });
+        await new Promise<void>((resolve, reject) => {
+          tx.oncomplete = () => resolve();
+          tx.onabort = () => reject(tx.error);
+        });
+      }
+    } finally {
+      old.close();
+    }
+    indexedDB.deleteDatabase(name);
+  }
+}
+
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    let made = false;
+    req.onupgradeneeded = (ev) => {
+      made = ev.oldVersion === 0;
       for (const s of STORES) if (!req.result.objectStoreNames.contains(s)) req.result.createObjectStore(s);
     };
     req.onsuccess = () => {
@@ -26,7 +65,9 @@ function open(): Promise<IDBDatabase> {
         db.close();
         opened = undefined;
       };
-      resolve(db);
+      // Everything in here can be made again, so a failure only costs time.
+      if (made) void takeOver(db).catch(() => undefined).then(() => resolve(db));
+      else resolve(db);
     };
     req.onerror = () => reject(req.error);
   }).catch((e: unknown) => {

@@ -35,10 +35,11 @@ export async function buildIn(dir) {
   try {
     manifest = JSON.parse(await readFile(path.join(dir, MANIFEST), 'utf8'));
   } catch {
-    throw new Error(`${dir} is not empty and holds no ${NAME}`);
+    throw new Error(`${dir} is not empty and does not hold ${NAME}`);
   }
-  if (manifest?.name !== NAME || typeof manifest.version !== 'string') throw new Error(`${dir} holds another extension`);
   const index = JSON.parse(await readFile(path.join(dir, 'rulesets', 'index.json'), 'utf8').catch(() => '{}'));
+  // Versions up to 0.2.0 had another name; their ruleset index tells them from other extensions.
+  if ((manifest?.name !== NAME && typeof index.distributable !== 'boolean') || typeof manifest?.version !== 'string') throw new Error(`${dir} holds another extension`);
   return { version: manifest.version, fromSource: index.distributable === false };
 }
 
@@ -139,7 +140,7 @@ export async function update(folders, { check = false, force = false, fetch = gl
       } else {
         files ??= await download(fetch, release);
         await replaceFiles(dir, files);
-        log(cur ? `${dir}: ${cur.version} -> ${release.version}. A running ${NAME} from 0.2.0 on loads it within half an hour; to have it at once, press Reload on its card.` : `${dir}: ${release.version}. Load this folder with "Load unpacked" on the browser's extensions page.`);
+        log(cur ? `${dir}: ${cur.version} -> ${release.version}. If the browser runs version 0.2.0 or newer from this folder, it loads the new one within half an hour; to have it at once, press Reload on the extension's card.` : `${dir}: ${release.version}. Load this folder with "Load unpacked" on the browser's extensions page.`);
       }
     } catch (err) {
       ok = false;

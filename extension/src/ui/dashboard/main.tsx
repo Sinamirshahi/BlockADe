@@ -11,6 +11,7 @@ import { num, t } from '../i18n.ts';
 import { useSettings } from '../useSettings.ts';
 import { buildName } from '../../shared/appUpdate.ts';
 import { AppUpdateNotice, AppUpdates } from '../components/appUpdate.tsx';
+import { Name } from '../components/name.tsx';
 import { MyFilters } from './filters.tsx';
 import { FirewallTab } from './firewall.tsx';
 import { ToolsTab } from './tools.tsx';
@@ -340,7 +341,7 @@ function Dashboard() {
     <div class="page">
       <h1 class="brand">
         <img src="../../icons/logo.svg" alt="" width="32" height="32" />
-        {t('dashTitle')}
+        <Name />
       </h1>
       <BlockadeBanner version={version} />
       {tab !== 'about' && <AppUpdateNotice cls="banner" />}

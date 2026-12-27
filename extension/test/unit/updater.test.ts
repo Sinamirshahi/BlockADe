@@ -67,6 +67,14 @@ describe('updating a folder', () => {
     expect(g.lines.at(-1)).toBe('DIR: has 0.2.0, nothing to do');
   });
 
+  it('knows a folder from before the new name, but takes no archive under the old one', async () => {
+    const old = build('0.2.0').map(([n, b]) => [n, Buffer.from(b.toString().replace('The BlockADe', 'Earlier Name'))] as [string, Buffer]);
+    await replaceFiles(dir, old);
+    expect(await github('0.3.0', build('0.3.0')).run()).toBe(true);
+    expect(JSON.parse(await readFile(path.join(dir, 'manifest.json'), 'utf8'))).toMatchObject({ name: 'The BlockADe', version: '0.3.0' });
+    expect(() => checkBuild(old, '0.2.0')).toThrow('not The BlockADe');
+  });
+
   it('fills an empty folder; --check changes nothing', async () => {
     const g = github('0.2.0', build('0.2.0'));
     expect(await g.run({ check: true })).toBe(true);

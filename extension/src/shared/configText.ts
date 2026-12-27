@@ -10,6 +10,8 @@ import { KEYS, withConfigLock, type Settings, type SiteSettings, type Sites, typ
 import { formatRule, parseRules, type FwRule } from '../sw/firewall/model.ts';
 
 export const CONFIG_FORMAT = 'blockade-config';
+/** Exports of versions up to 0.2.0 have another name before "-config". */
+const isConfigFormat = (f: unknown): boolean => typeof f === 'string' && /^[a-z]+-config$/.test(f);
 export const CONFIG_VERSION = 1;
 
 export interface ConfigFile {
@@ -227,7 +229,7 @@ export function parseImport(text: string, opts: { allowHttp?: boolean } = {}): I
     return { error: 'not-json' };
   }
   if (!isObj(v)) return { error: 'not-a-config' };
-  if (v['format'] !== CONFIG_FORMAT) {
+  if (!isConfigFormat(v['format'])) {
     if ('userFilters' in v || 'dynamicFilteringString' in v || 'selectedFilterLists' in v) return fromUbo(v);
     return { error: 'not-a-config' };
   }

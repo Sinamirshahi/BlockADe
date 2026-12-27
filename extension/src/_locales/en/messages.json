@@ -47,9 +47,6 @@
   "actionTitleBlockade": {
     "message": "The BlockADe: Full Blockade (text only)"
   },
-  "dashTitle": {
-    "message": "The BlockADe"
-  },
   "tabLists": {
     "message": "Lists"
   },
@@ -1452,7 +1449,7 @@
     "message": "Your administrator chose the filter lists; they cannot be changed here."
   },
   "popupNav": {
-    "message": "BlockADe windows"
+    "message": "Windows of The BlockADe"
   },
   "popupToolsTitle": {
     "message": "Page tools"

@@ -53,6 +53,11 @@ h1.brand {
   gap: 8px;
 }
 
+/* The name: The Block, AD, e. */
+.name b {
+  color: var(--blockade);
+}
+
 h2 {
   font-size: 16px;
 }

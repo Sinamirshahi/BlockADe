@@ -106,7 +106,7 @@ End-to-end tests run headless in Playwright's bundled Chromium with fresh profil
 Done:
 - **M0** (platform checks), **M1** (filter compiler) and **M2** (extension shell). Status lines are in `docs/ROADMAP.md`.
 - **M3 part 1:** cosmetic filtering and scriptlets from the bundled lists. This is what blocks YouTube ads, verified on live YouTube: ad placements 1 → 0, feed ad cards 8 → 0.
-- **The logo:** AD behind a red and white road barrier on a yellow sign.
+- **The logo:** AD behind a red and white road barrier on a yellow sign (since 0.3.0).
 - **Full Blockade** (2026-12-10, asked for by the owner, outside the milestone order): a global text-only mode. Design in DESIGN.md section 11, tests in `extension/test/e2e/blockade/`.
 
 Test status at the move, identical on Windows and on Linux (Fedora 43, set up 2026-12-10 from `BlockADe-2026-12-10.zip`):
@@ -143,6 +143,8 @@ After M10 (2026-12-27): type check, 162 unit tests and the Rust tests pass; end 
 
 After M11 (2026-12-27): type check, 173 unit tests and the Rust tests pass with the lists of that day; end to end 154 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`, 3.9 minutes), then the 2 timing tests alone.
 
+After the new name (2026-12-27): type check, 174 unit tests and the Rust tests pass; end to end 155 passed, 7 skipped (`--project=e2e --fully-parallel --workers=5`), then the 2 timing tests alone. New since M11: the cosmetic script sends one stylesheet message at a time (an exception could be lost on a slow computer; `m4c/reveal.spec.ts`).
+
 The move to Linux:
 - The vendored uBO files arrived with Windows line endings (CRLF), from a Windows git checkout. They were re-vendored at the same commit (`npm run vendor-ubo -- --commit 81f8231aa46a9147121b190c364fb644831f1c19`). The content is unchanged and no file has CRLF line endings now.
 - The cross-browser check on Linux matches Windows (`docs/VERIFIED.md`, "Linux re-check").
@@ -163,15 +165,17 @@ Next, in the build order of `docs/ROADMAP.md` (changed 2026-12-11 at the owner's
 8. ~~**M5**~~ done 2026-12-11: the per-site firewall (popup matrix, Firewall tab, uBO rules import, expiring rules).
 9. ~~**M6**~~ done 2026-12-11: the logger with three attribution tiers, the Analyzer and its cache, the URL tester, the traffic journal with the background observer, "Try this list".
 10. ~~**M7**~~ done 2026-12-11: the Breakage Doctor (popup "Doctor", side panel or window; bisection in at most 7 reloads for 32 suspects; the exception, a firewall noop or the scriptlet switch as the fix).
-11. ~~**M8**~~ built 2026-12-11: privacy switches, pause on a tab, profiles and schedules, configuration as text and uBO backup import, managed settings, the release zip. Not checked: the smoke run on Chromium 145 (needs a Chrome for Testing 145 binary, see ROADMAP M8), Edge (not installed).
+11. ~~**M8**~~ built 2026-12-11: privacy switches, pause on a tab, profiles and schedules, configuration as text and uBO backup import, managed settings, the release zip. Not checked: the smoke run on Chromium 145 (needs a Chrome for Testing 145 binary, see ROADMAP M8). Edge: GitHub's runner has it, and every release archive is loaded there (0.2.0 in Edge 159: loads and blocks).
 12. ~~**M9, Popup filters**~~ done 2026-12-27: tabs that a `$popup` filter names are closed (DESIGN.md section 22).
 
 13. ~~**M10, More filter types**~~ done 2026-12-27: `redirect-rule`, entities (`example.*`) and tracking links (`urlskip`; DESIGN.md sections 5 and 23).
 14. ~~**M11, Updates and releases**~~ done 2026-12-27: new versions announced (GitHub releases) and loaded by themselves, the updater script, tests and releases on GitHub Actions (DESIGN.md section 24).
+
+15. ~~**The new name**~~ done 2026-12-27, asked for by the owner: The BlockADe (written like that; `blockade` in file and package names), with a new logo. How data from before is recognised: DESIGN.md 24.8.
 
 Every milestone of the roadmap is built. What could come next is in `docs/ROADMAP.md`, "Candidates".
 
 Open with the owner:
 - **GitHub:** github.com/Sinamirshahi/BlockADe (the owner's personal account, not FH-Prevail; public; made private and public again on 2026-12-11 at the owner's request). Commits are authored `Sina <69137750+Sinamirshahi@users.noreply.github.com>`, with no co-author lines (the owner's decision). Ask before pushing.
 - **Releases:** made by GitHub Actions from a tag `v<version>` (Commands, above; DESIGN.md 24.6). Every push to `main` runs all tests there. A store listing (Chrome Web Store, Edge Add-ons) is not set up.
-- **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. After a rebuild the extension loads the new files by itself (within half an hour, or at the next browser start; Reload on its card does it at once). The owner's folders hold personal builds, which the updater script leaves alone.
+- **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. After a rebuild the extension loads the new files by itself (within half an hour, or at the next browser start; Reload on its card does it at once). The owner's folders hold personal builds, which the updater script leaves alone. Do not rename the project folder on the owner's computer without asking: the browsers load `release/<browser>` from it, and an unpacked extension's id, and with it its settings, depends on the path.

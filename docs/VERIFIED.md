@@ -509,7 +509,7 @@ Tests: `extension/test/e2e/m8/controls.spec.ts`; release check `scripts/m8/check
 - **A schedule alarm** a few seconds ahead fires in the test build (unpacked) with no extension page open, and the profile is activated and applied.
 - **Export and import across two installs** (two copies of the extension, so two ids): the desired-state hash, the enabled rulesets, the dynamic rules and the content-script registrations are identical once the extension id is taken out of the rules.
 - **Release archive**: Playwright Chromium 159.0.8154.6 and Brave 158.0.8127.108 load the unzipped archive, run the reconciler, and block `pagead2.googlesyndication.com` while loading an unlisted host. Google Chrome 159.0.8154.58 does not load it from the command line (no service worker), as in check 12.
-- **Not checked**: Chromium 145 (no binary on the machine; its download was not allowed in this session), Microsoft Edge (not installed), managed settings in a browser (needs a policy, so administrator rights).
+- **Not checked**: Chromium 145 (no binary on the machine; its download was not allowed in this session), Microsoft Edge (not installed; since 2026-12-27 GitHub's runner loads every release archive in it: 0.2.0 in Edge 159.0.4402.55 loads and blocks), managed settings in a browser (needs a policy, so administrator rights).
 - **Found on the way**: the dashboard picks its tab from the address when it loads; going from `#lists` to `#backup` on an open dashboard changes only the hash (tests open a new page). The "Use the bundled version" checkbox could flip back on a re-render before storage caught up; it now shows the change at once, like the other checkboxes.
 
 ## Popup filters (2026-12-27)
