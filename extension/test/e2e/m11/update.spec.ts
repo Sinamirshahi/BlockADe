@@ -170,3 +170,37 @@ test('a new build in the folder is loaded, but not while the user is in the midd
     await rm(profile, { recursive: true, force: true });
   }
 });
+
+test("what an earlier version stored under another database name is taken over", async ({ context, sw, extensionId }) => {
+  await waitForReconcile(sw);
+  const page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/ui/dashboard/index.html`);
+  // As after an update from 0.3.0 or older: the data is in a database of another name, and ours is not there yet.
+  await page.evaluate(async () => {
+    const done = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => ((r.onsuccess = () => ok(r.result)), (r.onerror = () => no(r.error))));
+    const req = indexedDB.open('earlier-name', 2);
+    req.onupgradeneeded = () => ['listUnits', 'listText', 'analyzerCache', 'journal'].forEach((s) => req.result.createObjectStore(s));
+    const db = await done(req);
+    const tx = db.transaction(['listText', 'journal'], 'readwrite');
+    tx.objectStore('listText').put('||kept.test^', 'https://lists.example/kept.txt');
+    tx.objectStore('journal').put([1, 2, 3], 'block-1');
+    await new Promise((ok) => (tx.oncomplete = ok));
+    db.close();
+    await done(indexedDB.deleteDatabase('blockade'));
+  });
+  // The next use makes the database.
+  await sw.evaluate(() => chrome.storage.local.set({ userFilters: { text: '||mine.test^\n', updatedAt: Date.now() } }));
+  const names = () => page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
+  await expect.poll(names).toEqual(['blockade']);
+  const read = () =>
+    page.evaluate(async () => {
+      const done = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => ((r.onsuccess = () => ok(r.result)), (r.onerror = () => no(r.error))));
+      const db = await done(indexedDB.open('blockade'));
+      const tx = db.transaction(['listText', 'journal', 'listUnits']);
+      const out = { text: await done(tx.objectStore('listText').get('https://lists.example/kept.txt')), journal: await done(tx.objectStore('journal').get('block-1')), units: (await done(tx.objectStore('listUnits').getAllKeys())).length };
+      db.close();
+      return out;
+    });
+  await expect.poll(async () => (await read()).units).toBeGreaterThan(0);
+  expect(await read()).toMatchObject({ text: '||kept.test^', journal: [1, 2, 3] });
+});

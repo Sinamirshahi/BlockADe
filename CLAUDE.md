@@ -171,11 +171,11 @@ Next, in the build order of `docs/ROADMAP.md` (changed 2026-12-11 at the owner's
 13. ~~**M10, More filter types**~~ done 2026-12-27: `redirect-rule`, entities (`example.*`) and tracking links (`urlskip`; DESIGN.md sections 5 and 23).
 14. ~~**M11, Updates and releases**~~ done 2026-12-27: new versions announced (GitHub releases) and loaded by themselves, the updater script, tests and releases on GitHub Actions (DESIGN.md section 24).
 
-15. ~~**The new name**~~ done 2026-12-27, asked for by the owner: The BlockADe (written like that; `blockade` in file and package names), with a new logo. How data from before is recognised: DESIGN.md 24.8.
+15. ~~**The new name**~~ done 2026-12-27, asked for by the owner: The BlockADe (written like that; `blockade` in file and package names), with a new logo. The Git history uses it too. How data from before is recognised: DESIGN.md 24.8.
 
 Every milestone of the roadmap is built. What could come next is in `docs/ROADMAP.md`, "Candidates".
 
 Open with the owner:
-- **GitHub:** github.com/Sinamirshahi/BlockADe (the owner's personal account, not FH-Prevail; public; made private and public again on 2026-12-11 at the owner's request). Commits are authored `Sina <69137750+Sinamirshahi@users.noreply.github.com>`, with no co-author lines (the owner's decision). Ask before pushing.
+- **GitHub:** github.com/Sinamirshahi/BlockADe (the owner's personal account, not FH-Prevail; public; its history was rewritten on 2026-12-27; made private and public again on 2026-12-11 at the owner's request). Commits are authored `Sina <69137750+Sinamirshahi@users.noreply.github.com>`, with no co-author lines (the owner's decision). Ask before pushing.
 - **Releases:** made by GitHub Actions from a tag `v<version>` (Commands, above; DESIGN.md 24.6). Every push to `main` runs all tests there. A store listing (Chrome Web Store, Edge Add-ons) is not set up.
-- **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. After a rebuild the extension loads the new files by itself (within half an hour, or at the next browser start; Reload on its card does it at once). The owner's folders hold personal builds, which the updater script leaves alone. Do not rename the project folder on the owner's computer without asking: the browsers load `release/<browser>` from it, and an unpacked extension's id, and with it its settings, depends on the path.
+- **Packaging:** builds are loaded unpacked, one `release/<browser>` folder per browser. After a rebuild the extension loads the new files by itself (within half an hour, or at the next browser start; Reload on its card does it at once). The owner's folders hold personal builds, which the updater script leaves alone. An unpacked extension's id, and with it its settings, depends on the folder's path: moving a folder a browser loads from means loading it anew.

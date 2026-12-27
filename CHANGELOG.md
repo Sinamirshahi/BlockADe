@@ -2,6 +2,22 @@
 
 Each part is also the text of that version's [release](https://github.com/Sinamirshahi/BlockADe/releases).
 
+## 0.3.1 (2026-12-27)
+
+The new name now goes all the way down: the extension's internal storage uses it too. Your settings, stored lists and backups from older versions keep working.
+
+### Update from an older version
+
+Unzip `blockade-0.3.1.zip` over the extension's folder, or run `node blockade-update.mjs <folder>`. Then click **Reload** on the extension's card once; later versions load by themselves. Your settings stay.
+
+### Install
+
+1. Download `blockade-0.3.1.zip` below and unzip it into a folder of its own, one per browser.
+2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), switch on **Developer mode**, click **Load unpacked**, and choose that folder.
+3. For fixes that arrive with list updates, YouTube's among them, also switch on **Allow User Scripts** on the extension's details page.
+
+Chrome, Edge or Brave with Chromium 145 or newer. The archive holds only the filter lists that may be passed on; Peter Lowe's list and five regional lists are left out for their licences.
+
 ## 0.3.0 (2026-12-27)
 
 The extension is now called **The BlockADe** and has a new logo. The only AD that gets through is the one in the name.
@@ -13,18 +29,6 @@ The extension is now called **The BlockADe** and has a new logo. The only AD tha
 ### Fixed
 
 - On a slow or busy computer, an element could stay hidden although you had made an exception for it ("Keep showing on this site", or a rule in My filters).
-
-### Update from an older version
-
-Unzip `blockade-0.3.0.zip` over the extension's folder, or run `node blockade-update.mjs <folder>`. Then click **Reload** on the extension's card once; later versions load by themselves. Your settings stay.
-
-### Install
-
-1. Download `blockade-0.3.0.zip` below and unzip it into a folder of its own, one per browser.
-2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`), switch on **Developer mode**, click **Load unpacked**, and choose that folder.
-3. For fixes that arrive with list updates, YouTube's among them, also switch on **Allow User Scripts** on the extension's details page.
-
-Chrome, Edge or Brave with Chromium 145 or newer. The archive holds only the filter lists that may be passed on; Peter Lowe's list and five regional lists are left out for their licences.
 
 ## 0.2.0 (2026-12-27)
 
