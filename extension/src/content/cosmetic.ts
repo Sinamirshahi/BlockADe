@@ -48,6 +48,8 @@ interface State {
   q: Bucket[];
   run?: () => void;
   tools?: Tools;
+  /** The link the user last pressed in this frame; the worker reads it before closing a popup (section 22). */
+  link?: string | undefined;
 }
 
 declare global {
@@ -315,6 +317,17 @@ if (!state.run) {
     },
     true,
   );
+
+  // Popup filters (section 22). A tab the user asked for is not a popup:
+  // remember the link they pressed, by mouse, keyboard or the right-click menu.
+  const pressed = (ev: Event) => {
+    if (!ev.isTrusted || (ev instanceof KeyboardEvent && ev.key !== 'Enter')) return;
+    state.link = ev.composedPath().find((n): n is HTMLAnchorElement => n instanceof HTMLAnchorElement && n.href !== '')?.href;
+  };
+  for (const type of ['mousedown', 'keydown', 'contextmenu']) addEventListener(type, pressed, true);
+  // The first document of a tab: if a page opened the tab, it may be a popup
+  // that an ad server forwarded here.
+  if (self === top && history.length === 1) void chrome.runtime.sendMessage({ type: 'hz:popup' }).catch(() => undefined);
 
   // Generic filters apply once their class or id appears in the page.
   let pending = false;

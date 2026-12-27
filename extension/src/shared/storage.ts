@@ -30,6 +30,8 @@ export interface Settings {
   mode?: 'basic' | 'standard' | 'complete';
   /** Strict blocking of documents (section 8, "Strict blocking"); on when absent. */
   strictBlocking?: boolean;
+  /** Close pop-up tabs that a `$popup` filter names (section 22); on when absent. */
+  popups?: boolean;
   /** Hosts the user asked not to be warned about again. */
   strictExempt?: string[];
   /**

@@ -1,6 +1,6 @@
 # The BlockADe: design
 
-Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21). M4 to M8 are not implemented. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
+Design v1.5, 2026-12-11: revised after milestones M0 to M2 and the first part of M3 (cosmetic filtering and scriptlets from bundled lists); v1.4 added Full Blockade, a text-only mode (section 11); v1.5 adds the user's own filters and the page tools (right-click "Block element…", picker, zapper, reveal: section 19), the rule that content scripts are untrusted (19.1), and more bundled lists (section 20); v1.6 (Claude Opus, same day) adds list updates in the browser, automatic and on request, and following `!#include` in lists (section 21); v1.7 (Claude Opus, 2026-12-27) adds popup filters (section 22). M0 to M9 are built. Build order and acceptance criteria are in [ROADMAP.md](ROADMAP.md).
 
 Two markers appear throughout:
 
@@ -39,15 +39,13 @@ Sources and versions are in VERIFIED.md ("Page tools"). Only what was read in th
 | Brave Shields | "Block elements" in the right-click menu, again without selecting the clicked element. Rules land in one text box in settings. Per site there is "Clear all blocked elements"; no undo for one rule. | Built into the browser. |
 | uBlock Origin (MV2, the model) | "Block element…" in the right-click menu selects the clicked element, from mouse coordinates its content script records. Cosmetic and network candidates, two sliders. | Manifest V2: removed from the Chrome Web Store in August 2026 (section 2). |
 
-What The BlockADe lacks against them today, and where it is planned:
+What The BlockADe lacks against them today (2026-12-27; what this list named before v1.7 is built):
 
-- the user's own filters and a picker: section 19 (ROADMAP M4, M4b);
-- generic cosmetic filtering and the mode slider: section 8 (M3);
-- ~~regional and annoyance lists, switched on from the browser's languages: section 20~~ (done);
-- strict blocking of documents (M3);
-- list updates without a new build: uBO Lite and AdGuard update their built-in lists with each release of the extension, and The BlockADe has no releases, so its lists are as old as its build (section 21, ROADMAP M4u);
-- list subscriptions (M4d);
-- popup filters (`$popup`): not designed yet. uBO Lite has had them since March 2026; how it does it must be read in its source before anything is decided (ROADMAP, "Candidates").
+- releases that reach the user by themselves: there is no store listing, so the extension's code and scriptlet library are as old as its build (the lists are not, section 21);
+- popunders, picking inside a frame, and the filter types that uBO Lite converts and this compiler drops (ROADMAP, "Candidates");
+- any language but English in the interface.
+
+What the popup filters of section 22 do that uBO Lite's do not (its source read at commit 62555e27, 2026-12-25): they apply `domain=`, `3p` and `1p`, look at the first address as well as the last, close only tabs that a page opened, spare the link the user clicked, and show what was closed.
 
 What the page tools of section 19 add that none of the three MV3 blockers above has:
 
@@ -184,7 +182,7 @@ The BlockADe/
     content.mjs             build-time cosmetic bucket packaging
     vendor/ubo/             uBO's scriptlet library, vendored unchanged (GPL-3.0; VENDOR.json records the commit)
     src/
-      sw/                   service worker: index.ts (listeners only), reconciler.ts, userfilters.ts, tools.ts, firewall/, lists/ (update.ts, compile.ts), messages.ts
+      sw/                   service worker: index.ts (listeners only), reconciler.ts, userfilters.ts, popups.ts, tools.ts, firewall/, lists/ (update.ts, compile.ts), messages.ts
       content/              cosmetic.ts, procedural.ts, keys.ts (later: generic.ts, tools/ for the picker, zapper and reveal)
       icons/                logo.svg (AD behind a road barrier: the A is the barrier's frame) and the PNGs rendered from it
       war/                  vendored redirect resources (web accessible) and resources.json
@@ -195,7 +193,7 @@ The BlockADe/
   lists/
     catalog.json            bundled lists: id, title, urls, licence, group, default on/off, trusted
     cache/                  downloaded list text (gitignored)
-  scripts/                  fetch-lists.mjs, build-wasm.mjs, build-rulesets.mjs, vendor-ubo.mjs, validate-regex.mjs, package.mjs, render-icons.mjs, m0/bench-analyzer.mjs, m3/check-youtube.mjs, m4/platform-probe.mjs, m4/update-probe.mjs, m4/measure-drift.mjs
+  scripts/                  fetch-lists.mjs, build-wasm.mjs, build-rulesets.mjs, vendor-ubo.mjs, validate-regex.mjs, package.mjs, render-icons.mjs, m0/bench-analyzer.mjs, m3/check-youtube.mjs, m4/platform-probe.mjs, m4/update-probe.mjs, m4/measure-drift.mjs, m9/popup-probe.mjs, m9/popup-timing.mjs
   docs/                     DESIGN.md, ROADMAP.md, VERIFIED.md
   dist/, dist-test/         built extension: production / test build with probes (gitignored)
 ```
@@ -218,11 +216,12 @@ Input: the text of one or more lists, plus options. Output: one compile unit.
     "procedural": { "example.com": [ /* parsed operator chains */ ] },
     "off": { "all": ["a.com"], "generic": ["b.com"], "specific": [] }   // from $elemhide / $generichide / $specifichide exceptions
   },
+  "popup": [ { "priority": 10, "to": ["ads.example"], "text": "||ads.example^$popup", "src": "easylist:120" } ],   // section 22
   "scriptlets":          { "example.com": [["set-constant", "foo", "true"]], "*": [] },
   "scriptletExceptions": { "example.com": [["set-constant", "foo", "true"]] },
   "report": {
     "lines": 0, "networkIn": 0, "rulesOut": 0, "regexOut": 0, "merged": 0, "cosmeticIn": 0, "scriptletIn": 0,
-    "dropped": [ { "line": 120, "text": "…", "reason": "option-unsupported:popup" } ]
+    "dropped": [ { "line": 120, "text": "…", "reason": "option-unsupported:cname" } ]
   }
 }
 ```
@@ -238,7 +237,7 @@ Options: `idBase`, `priorityOffset` (0 for lists, 100 for user filters), `maxRul
 | `/regex/` | `regexFilter` | A regex without metacharacters (`/AdServer/`) is a plain substring and becomes a `urlFilter`, saving regex budget. Otherwise first screened with the Rust `regex` crate (close to RE2, rejects lookaround). Final verdict: Chromium's `isRegexSupported()`. For static rulesets `scripts/validate-regex.mjs` runs it at build time in Playwright's Chromium; for user and subscribed lists it runs before adding. It also reports the memory limit. A static rule RE2 rejects would stop the whole extension from loading; one over the memory limit would vanish silently (section 2). Over-budget or unsupported: drop and report. |
 | Type options (`script`, `image`, `css`, `xhr`, `frame`, `font`, `media`, `websocket`, `ping`, `object`, `other`, and `~` forms) | `resourceTypes` / `excludedResourceTypes` | No type option: omit both (all types except `main_frame`, which is also uBO's behaviour). |
 | `document` / `doc` | `resourceTypes: ["main_frame"]` | |
-| `all` | every type including `main_frame` | |
+| `all` | every type including `main_frame` | plus a popup rule (section 22) |
 | `3p` / `1p` (and long forms) | `domainType` | |
 | `domain=` / `from=` | `initiatorDomains` / `excludedInitiatorDomains`; for the `main_frame` part of a rule, `topDomains` / `excludedTopDomains` | `domain=` names the document a request belongs to. For a `main_frame` request that is the page being loaded, but `initiatorDomains` is the page navigated *from*; `topDomains` on `main_frame` is the destination (VERIFIED.md check 1). So a rule whose types include `main_frame` is split: `main_frame` with `topDomains`, the other types with `initiatorDomains`. Entity values (`example.*`) cannot be expressed: drop the entry; if no positive entry remains, or a negated entry is an entity, drop the filter. Bracketed IPv6 entries (`[::1]`) are kept. |
 | `to=`, `denyallow=` | `requestDomains` / `excludedRequestDomains` | |
@@ -252,7 +251,8 @@ Options: `idBase`, `priorityOffset` (0 for lists, 100 for user filters), `maxRul
 | `removeparam=name` | Two rules with `redirect.transform.queryTransform.removeParams: [name]`: one with `urlFilter: "?name="`, one with `urlFilter: "&name="`, both `isUrlFilterCaseSensitive: true` | The condition must match **only while the parameter is present**; see rule 6 below and VERIFIED.md check 3. The filter's own pattern must then be expressed without `urlFilter`: empty, or `\|\|host^` turned into `requestDomains`. Any other pattern needs one `regexFilter` combining the pattern with `[?&]name=`, budget permitting; otherwise drop. Bare `removeparam` uses `transform.query: ""` with `urlFilter: "?"`. Without type options it applies to `main_frame`, `sub_frame`, `xmlhttprequest`. Literal names only. Regex and negated forms are dropped. |
 | `csp=`, `permissions=` | `modifyHeaders`, append on `main_frame` + `sub_frame` responses | |
 | `@@…$elemhide`, `$generichide`, `$specifichide` | none; goes to `cosmetic.off` | |
-| `popup`, `strict1p`, `strict3p`, `replace=`, `urltransform=`, `urlskip=`, `ipaddress=`, `genericblock`, `cname`, `webrtc`, anything unknown | dropped and reported | A filter that also names a supported type (`$script,popup`) keeps the supported part. |
+| `popup` | none; a popup rule (section 22) | `$popup` and the popup part of `$all`. A filter that also names request types (`$script,popup`) gives both: the network rule and the popup rule. |
+| `popunder`, `strict1p`, `strict3p`, `replace=`, `urltransform=`, `urlskip=`, `ipaddress=`, `genericblock`, `cname`, `webrtc`, anything unknown | dropped and reported | A filter that also names a supported type (`$script,popunder`) keeps the supported part. |
 | Block filter with no pattern and no positive domain list (`$script`, `$third-party`, `*$websocket,3p`) | dropped (`pattern-too-broad`) | It would apply to the whole web. Global modifiers (`$removeparam=utm_source`, `*$permissions=…`) are meant and are kept. |
 | `!#if` preprocessor blocks | evaluated | True: `env_chromium`, `env_mv3`, `ext_ublock`, `ext_ubol` (uBO Lite filters, written for the same declarativeNetRequest limits), `cap_user_stylesheet`. Everything else is false. `!#include` is resolved by the fetcher before the compiler sees the text (section 21.2); a directive that still reaches the compiler is reported. |
 
@@ -628,13 +628,13 @@ All Doctor state is in `storage.local` under `tmp.doctor:<tabId>` (section 19.1)
 Rules the worker code must follow:
 
 1. **`sw/index.ts` registers every event listener synchronously at the top level** and contains nothing else. A listener added after an `await` is missed when the event is what woke the worker.
-2. **No state in module variables** beyond caches that can be rebuilt. The worker is stopped after about 30 seconds idle.
+2. **No state in module variables** beyond caches that can be rebuilt. The worker is stopped after about 30 seconds idle. (One event wakes it for something a page does without asking: a page opening a tab, section 22. That is once per tab, not per request, so D2 holds.)
 3. **Optional-permission gate.** `if (chrome.webRequest) { …addListener… }` at the top level. The API object exists only while the optional `webRequest` permission is granted, so granting the permission is what enables the background observer, and the check is synchronous. Revoking it disables the observer.
    - Verified in M0: after the next worker start, the gate registers the listeners, and requests wake the worker.
    - The worker that is running at the moment of the grant does not have them, because its top-level code ran before the grant. So a top-level `permissions.onAdded` handler also registers them in that instance, through the same function as the gate.
    - As built (M6): the logger needs the same permission, so the permission is held only while the journal is "always" or a logger page is open; the logger gives it back when it closes. A worker that started while only a logger held it finds the journal not "always" at its first event: it removes its own listeners, and gives the permission back if no logger page is open any more (`runtime.getContexts`). The unit test of `sw/index.ts` allows exactly one such gate, with `addListener` calls only.
 4. **WASM is loaded lazily**, only for a compile job (user filters saved, subscribed list updated). Never on the message path used by content scripts.
-5. **All rule and registration changes go through the reconciler.**
+5. **All rule and registration changes go through the reconciler.** The popup rules in force are one of its outputs too (section 22).
 6. **Every message handler checks who sent the message.** Messages that change configuration or start a tool are accepted from extension pages only; what a content script may ask for is listed in section 19.4.
 
 ### Reconciler
@@ -672,7 +672,7 @@ Fetched and scheduled like the bundled lists (section 21.2). An update stores th
 
 | Where | Key | Content |
 |-------|-----|---------|
-| `storage.local` | `settings` | global default mode, enabled rulesets, Full Blockade (`blockade`), context-menu item on or off (`contextMenu`), list updates `auto` or `manual` (`listUpdates`), privacy switches, active profile, UI preferences |
+| `storage.local` | `settings` | global default mode, enabled rulesets, Full Blockade (`blockade`), context-menu item on or off (`contextMenu`), list updates `auto` or `manual` (`listUpdates`), popup filters on or off (`popups`, on when absent), privacy switches, active profile, UI preferences |
 | | `sites` | per-site switches, with optional `expiresAt` |
 | | `firewall.permanent` | array of rule lines |
 | | `userFilters` | the user's filter text (19.2) |
@@ -682,9 +682,9 @@ Fetched and scheduled like the bundled lists (section 21.2). An update stores th
 | | `profiles`, `schedules` | |
 | | `reconciler` | last applied hash, last error, budget usage |
 | | `profiles`, `schedules` (as built in M8, section 11) | profiles; schedules and the profile for outside them |
-| | `tmp.firewall`, `tmp.tabs.paused`, `tmp.doctor:<tabId>`, `tmp.tool:<tabId>`, `tmp.userFilters.undo` | state that ends with the browser session: every `tmp.` key is removed at browser start and when the extension is installed or updated |
+| | `tmp.firewall`, `tmp.tabs.paused`, `tmp.doctor:<tabId>`, `tmp.tool:<tabId>`, `tmp.userFilters.undo`, `tmp.popup.<tabId>`, `tmp.popups` (section 22) | state that ends with the browser session: every `tmp.` key is removed at browser start and when the extension is installed or updated |
 | `storage.session` | `cs:<hostname or entity>`, `cs:*`, `cs:ready` | runtime cosmetic data (19.3), and nothing else |
-| IndexedDB `blockade` | `listText`, `listUnits`, `analyzerCache`, `journal` | large or binary data; `listText` holds downloaded list files by URL; `listUnits` holds one compile unit for the user's filters, one per subscribed list and one per updated bundled ruleset; `analyzerCache` one entry, the Analyzer's snapshot with its key (section 9); `journal` the traffic journal, slots 0 to 4,999 and a counter (version 2 of the database added the last two) |
+| IndexedDB `blockade` | `listText`, `listUnits`, `analyzerCache`, `journal` | large or binary data; `listText` holds downloaded list files by URL; `listUnits` holds one compile unit for the user's filters, one per subscribed list, one per updated bundled ruleset, and under `popup` the popup rules in force (section 22); `analyzerCache` one entry, the Analyzer's snapshot with its key (section 9); `journal` the traffic journal, slots 0 to 4,999 and a counter (version 2 of the database added the last two) |
 | `storage.managed` | administrator policy | read-only |
 
 All access goes through `shared/storage.ts`, which owns the types, defaults and a `schemaVersion` with migrations. Its read-modify-write helpers (`updateSettings`, `setSite`, the user-filter edits of 19.2) run under one Web Lock (`hz-config`) shared by every extension context, so the popup and the dashboard cannot undo each other's change. Request `unlimitedStorage`.
@@ -697,7 +697,7 @@ Preact, one shared component set, CSS custom properties for light and dark theme
 
 | Surface | Content |
 |---------|---------|
-| Popup | Site name and state; mode slider; Full Blockade switch; blocked count; page tools (picker, zapper, reveal); the user's rules for this site with on/off, delete and undo (19.10); buttons for logger, Doctor, dashboard; "pause on this tab"; "allow for 15 minutes". An "advanced" toggle reveals the firewall matrix: rows for kinds and for hostnames the page contacted, two columns (global, this site), click to cycle block / allow / noop, Save and Revert. |
+| Popup | Site name and state; mode slider; Full Blockade switch; blocked count; page tools (picker, zapper, reveal); the user's rules for this site with on/off, delete and undo (19.10); the tabs this page tried to open and that were closed (section 22); buttons for logger, Doctor, dashboard; "pause on this tab"; "allow for 15 minutes". An "advanced" toggle reveals the firewall matrix: rows for kinds and for hostnames the page contacted, two columns (global, this site), click to cycle block / allow / noop, Save and Revert. |
 | Dashboard | A welcome panel on first run (section 20). Tabs: Lists (bundled and subscribed, with the budget planner, and list updates: section 21.6); My filters (editor with per-line status from `validateFilter`, 19.10); Firewall (text editor, permanent vs temporary diff); Sites; Privacy; Profiles; Tools (URL tester, dry run); Backup; About (versions, licences, list attributions). |
 | Logger | Section 9. |
 | Popup layout (as built, M8) | Cards: the site's state with the blocked count and two buttons (turn off here, pause this tab); the mode slider; page tools as three tiles; Full Blockade as a switch; "Your rules on this site" and "Firewall" as rows that open. Logger, Doctor and dashboard are icon buttons in the header. Every control that may raise a question has a tooltip (`ui/components/tip.tsx`: a bubble on hover and keyboard focus, the same text as `aria-description`), and section labels have a "?" that explains them. |
@@ -714,7 +714,8 @@ The matrix needs the hostnames the page contacted. The popup gathers them with a
   "name": "The BlockADe",
   "minimum_chrome_version": "145",
   "permissions": ["declarativeNetRequest", "declarativeNetRequestFeedback", "storage", "unlimitedStorage",
-                  "scripting", "activeTab", "alarms", "userScripts", "sidePanel", "contextMenus"],
+                  "scripting", "activeTab", "alarms", "userScripts", "sidePanel", "contextMenus",
+                  "webNavigation"],   // section 22
   "optional_permissions": ["webRequest"],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "sw.js", "type": "module" },
@@ -730,7 +731,7 @@ The matrix needs the hostnames the page contacted. The popup gathers them with a
 }
 ```
 
-Install warnings (verified in M0): the manifest shows a single warning, "Read and change all your data on all websites", from the host permission. That one covers "Block content on any page" (`declarativeNetRequest`) and "Read your browsing history" (`declarativeNetRequestFeedback`). None of the other permissions warns.
+Install warnings (verified in M0): the manifest shows a single warning, "Read and change all your data on all websites", from the host permission. That one covers "Block content on any page" (`declarativeNetRequest`) and "Read your browsing history" (`declarativeNetRequestFeedback`, `webNavigation`). None of the other permissions warns.
 
 `userScripts` and `sidePanel` could be optional, but they stay required:
 - Neither adds a warning.
@@ -915,6 +916,7 @@ From extension pages (popup, dashboard), checked as in 19.1 rule 5:
 | Message | Effect |
 |---------|--------|
 | `reconcile` | Run the reconciler, answer with its status (exists). |
+| `popup.check { url }` | From the strict-blocking page: check the sender's own tab at the address that page stands in for (section 22). |
 | `tool.start { tool, tabId, hints? }` | Start a page tool in that tab (19.5). Answers `{ ok }` or `{ ok: false, reason }`. |
 
 From content scripts. Each handler takes the tab and frame from `sender`, never from the message:
@@ -930,6 +932,7 @@ From content scripts. Each handler takes the tab and frame from `sender`, never 
 | `hz:tool.undo { nonce }` | nonce matches, and the undo copy was made by this tool session | Undo that save or removal. |
 | `hz:tool.explain { nonce, items }` | nonce matches; at most 200 items | For each `{ ruleset, selector }`, answer with the filter's text and the list it came from (19.9). |
 | `hz:tool.done { nonce }` | nonce matches | Remove `tmp.tool:<tabId>` and the overlay's user-origin sheet (19.5). |
+| `hz:popup` | top frame | Check the sender's own tab against the popup filters, at the address the browser reports for the sender; does nothing unless a page opened that tab a moment ago (section 22). |
 
 Checks on a line a tool wants to save. The worker runs `validateFilter` on it and accepts only:
 
@@ -1251,3 +1254,57 @@ The popup shows nothing new.
 - No diff patches: changed files are downloaded whole (core is about 7 MB of text; most checks end in `304`).
 - A distributable build does not fetch lists it was built without, such as Peter Lowe's list.
 - Generic cosmetic filters join the delta when generic cosmetic filtering is built (M3).
+
+## 22. Popup filters
+
+`$popup` filters name addresses that must not open in a new tab. They were the largest group of filters the compiler dropped: 2,872 of the 4,611 dropped from core with the lists of 2026-12-22. The platform facts below are in VERIFIED.md, "Popup filters".
+
+### 22.1 Why the worker does it
+
+A declarativeNetRequest rule sees a request, not the tab it belongs to: `main_frame` is the same for a popup and for a link the user follows. A rule made from `||example.com^$popup` would block the site itself, so it would broaden the filter (section 5, rule 1).
+
+The browser does announce each tab that a page opens, once, with `webNavigation.onCreatedNavigationTarget`: the new tab, its first address, and the tab and frame that opened it. The worker checks that against the popup rules and closes the tab. This is one short job per tab a page opens and none per request, so it fits D2.
+
+Nothing holds the new tab's request back meanwhile. The tab closes about 30 ms after the click (60 ms when the worker was asleep), and against a server on the same computer the request got out first every time. A distant server needs longer to connect to, but nothing is promised there either. So popup filters keep pages off the screen; they do not keep the server from hearing about the visit. A network filter does that, and most ad hosts have one as well.
+
+### 22.2 What the compiler makes of them
+
+`crates/blockade-filters/src/popup.rs` turns a filter with `popup`, and the popup part of `all`, into a record in `content.popup`:
+
+- the address it opens: `to`, `notTo` (hosts), `urlFilter` (declarativeNetRequest's syntax) or `regex`, `matchCase`;
+- the document that opens it: `from`, `notFrom` (`domain=`), `thirdParty` (`3p`, `1p`);
+- `priority` in the bands of section 6 (10 block, 20 exception, 30 important; +100 for the user's filters) and `allow`. The highest priority decides; an exception wins a tie.
+
+A regex here is run by JavaScript, not by the browser's RE2, so lookaround is allowed and there is no memory limit. The compiler checks its syntax. An untrusted subscription's regex is dropped (`untrusted:popup-regex`): a hostile one could block the worker with catastrophic backtracking.
+
+What cannot be expressed is dropped and reported as everywhere: a modifier on a popup filter (`popup-modifier`), conditions the event does not carry (`popup-condition-unsupported`), a filter with no address and no opener (`pattern-too-broad`), entities (`domain-entity-only`).
+
+The build writes the bundled rulesets' popup rules to `rulesets/popup/<id>.json`. A list update, the user's filters and a subscription carry theirs in their compile unit. The reconciler puts the rules of every enabled source together into one record, IndexedDB `listUnits` → `popup`, which is all the worker reads when a tab opens.
+
+### 22.3 Checking a tab
+
+`sw/popups.ts`:
+
+1. **The tab opens.** The worker checks the first address. A match closes the tab.
+2. **The tab is forwarded.** Ad servers often open a harmless address that forwards to the listed one. A tab that passed stays a candidate for 10 seconds, as in uBO (`tmp.popup.<tabId>`: the opener's tab and frame and the time, no address). `cosmetic.js` in the first document of a new tab (`history.length === 1`, top frame) sends `hz:popup`, and the worker checks the address the browser reports for that document. When strict blocking stopped the address, its warning page asks instead, so a listed popup is closed and does not leave a warning behind.
+
+The opener is the document that opened the tab: for a frame, the frame's host decides `domain=` and `3p`.
+
+A tab stays open, whatever the filters say, when:
+
+- no web page opened it: typed addresses, bookmarks, other programs, other extensions;
+- blocking is off for the opener's site or for the address it opens (trusted sites, the administrator's included), or one of the two tabs is paused;
+- the user chose "Open it this time" or "Don't warn me again" for that host (section 8);
+- it opens the link the user pressed last in the opener, as in uBO. `cosmetic.js` notes the address of a link on a trusted `mousedown`, Enter key or `contextmenu`, in its isolated world, where the page cannot write. The worker reads it from the opener only when a filter matched. An opener that does not answer within a second gets the benefit of the doubt;
+- the pop-up checkbox in the dashboard's Sites tab is off (`settings.popups`).
+
+### 22.4 What the user sees
+
+The toolbar popup lists the tabs this page tried to open and that were closed, each with the filter and its list, "Open it", and "Allow from now on", which adds `@@||host^$popup,domain=opener` to the user's filters. The list is `tmp.popups` (at most 50 entries; an entry goes when the opener's tab closes). Tabs closed in a private window are not listed, because the list is written to disk.
+
+### 22.5 Limits of the first version
+
+- **Popunders** (`$popunder`: the page opens itself in the new tab and sends the old tab to the ad) are not handled; those filters are dropped.
+- **A late forward:** a page that waits until it has loaded and then forwards by script adds a history entry, so the landing page's `history.length` is 2 and it does not ask. A longer rule would also ask for pages the user went on to.
+- **A clicked link that forwards** to a listed address is closed, as in uBO: only the link's own address is spared.
+- Neither the logger nor the Doctor knows popup filters. The toolbar popup names the filter and undoes it.

@@ -221,6 +221,7 @@ struct Preview<'a> {
     hide: &'a [blockade_filters::SourcedHide],
     scriptlets: &'a [blockade_filters::SourcedScriptlet],
     cosmetic_off: &'a [blockade_filters::CosmeticOff],
+    popup: &'a [blockade_filters::SourcedPopup],
 }
 
 /// Native core of `validateFilter`, also used by `cargo test`.
@@ -242,7 +243,7 @@ pub fn validate_json(line: &str, options_json: &str) -> Result<String, String> {
         Some(i) => (i.state, i.reason),
         None => ("dropped", Some("not-a-filter".to_string())),
     };
-    let preview = Preview { dnr: &unit.dnr, hide: &unit.content.hide, scriptlets: &unit.content.scriptlets, cosmetic_off: &unit.content.cosmetic_off };
+    let preview = Preview { dnr: &unit.dnr, hide: &unit.content.hide, scriptlets: &unit.content.scriptlets, cosmetic_off: &unit.content.cosmetic_off, popup: &unit.content.popup };
     let v = Validation { kind, status, reason, scope, preview: Some(preview) };
     serde_json::to_string(&v).map_err(|e| e.to_string())
 }
@@ -489,8 +490,10 @@ mod compile_tests {
         assert_eq!((v["kind"].as_str(), v["status"].as_str()), (Some("cosmetic"), Some("ok")));
         assert_eq!(v["preview"]["hide"][0]["selector"], ".ad");
         let v: serde_json::Value = serde_json::from_str(&validate_json("||x.example^$popup", USER).unwrap()).unwrap();
-        assert_eq!(v["status"], "dropped");
-        assert!(v["reason"].is_string());
+        assert_eq!(v["status"], "ok");
+        assert_eq!(v["preview"]["popup"][0]["priority"], 110);
+        let v: serde_json::Value = serde_json::from_str(&validate_json("$popup,3p", USER).unwrap()).unwrap();
+        assert_eq!((v["status"].as_str(), v["reason"].as_str()), (Some("dropped"), Some("pattern-too-broad")));
         let v: serde_json::Value = serde_json::from_str(&validate_json("!~ site.example##.ad", USER).unwrap()).unwrap();
         assert_eq!((v["kind"].as_str(), v["status"].as_str()), (Some("cosmetic"), Some("off")));
         let v: serde_json::Value = serde_json::from_str(&validate_json("! a comment", USER).unwrap()).unwrap();

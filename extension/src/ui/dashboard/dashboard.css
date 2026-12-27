@@ -234,3 +234,9 @@ form.add {
   gap: 8px;
   margin: 8px 0;
 }
+
+/* Checkbox settings that belong together, one per line. */
+.settings-rows {
+  display: grid;
+  gap: 6px;
+}

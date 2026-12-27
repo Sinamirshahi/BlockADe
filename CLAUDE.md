@@ -89,11 +89,13 @@ Environment variables are shown in bash syntax (PowerShell: `$env:NAME='value'; 
 | Browser facts behind list updates (results in `docs/VERIFIED.md`, "List updates") | `node scripts/m4/update-probe.mjs` |
 | How much the core lists change over time (results in `docs/VERIFIED.md`, "List updates") | `node scripts/m4/measure-drift.mjs` |
 | Live list update against the real list servers | `node scripts/m4/check-list-update.mjs dist` |
+| Browser facts behind popup filters (results in `docs/VERIFIED.md`, "Popup filters") | `node scripts/m9/popup-probe.mjs` |
+| How fast a listed popup is closed, and whether its request got out | `node scripts/m9/popup-timing.mjs dist` |
 | Re-import the regional and annoyance lists from uBO's catalog at the vendored commit (reads each list's licence) | `node scripts/import-ubo-catalog.mjs` |
 
 End-to-end tests run headless in Playwright's bundled Chromium with fresh profiles, each loading a private copy of the extension folder. Read the "Testing notes" at the end of `docs/VERIFIED.md` before writing new ones.
 
-## State (2026-12-11)
+## State (2026-12-27)
 
 Done:
 - **M0** (platform checks), **M1** (filter compiler) and **M2** (extension shell). Status lines are in `docs/ROADMAP.md`.
@@ -129,6 +131,8 @@ After M7 (2026-12-11): `npm test` passes (102 unit tests and the Rust tests), `n
 
 After M8 (2026-12-11): `npm test` passes (113 unit tests and the Rust tests), `npm run test:e2e` 134 passed, 7 skipped.
 
+After M9 (2026-12-27): type check, 140 unit tests and the Rust tests pass; end to end 145 passed, 7 skipped (143 with `--project=e2e --fully-parallel --workers=3` in 5.6 minutes, then the 2 timing tests alone).
+
 The move to Linux:
 - The vendored uBO files arrived with Windows line endings (CRLF), from a Windows git checkout. They were re-vendored at the same commit (`npm run vendor-ubo -- --commit 81f8231aa46a9147121b190c364fb644831f1c19`). The content is unchanged and no file has CRLF line endings now.
 - The cross-browser check on Linux matches Windows (`docs/VERIFIED.md`, "Linux re-check").
@@ -150,8 +154,9 @@ Next, in the build order of `docs/ROADMAP.md` (changed 2026-12-11 at the owner's
 9. ~~**M6**~~ done 2026-12-11: the logger with three attribution tiers, the Analyzer and its cache, the URL tester, the traffic journal with the background observer, "Try this list".
 10. ~~**M7**~~ done 2026-12-11: the Breakage Doctor (popup "Doctor", side panel or window; bisection in at most 7 reloads for 32 suspects; the exception, a firewall noop or the scriptlet switch as the fix).
 11. ~~**M8**~~ built 2026-12-11: privacy switches, pause on a tab, profiles and schedules, configuration as text and uBO backup import, managed settings, the release zip. Not checked: the smoke run on Chromium 145 (needs a Chrome for Testing 145 binary, see ROADMAP M8), Edge (not installed).
+12. ~~**M9, Popup filters**~~ done 2026-12-27: tabs that a `$popup` filter names are closed (DESIGN.md section 22).
 
-Every milestone of the roadmap is built.
+Every milestone of the roadmap is built. What could come next is in `docs/ROADMAP.md`, "Candidates".
 
 Open with the owner:
 - **GitHub:** github.com/Sinamirshahi/BlockADe (the owner's personal account, not FH-Prevail; public; made private and public again on 2026-12-11 at the owner's request). Commits are authored `Sina <69137750+Sinamirshahi@users.noreply.github.com>`, with no co-author lines (the owner's decision). Ask before pushing.

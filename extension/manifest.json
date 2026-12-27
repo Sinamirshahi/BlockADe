@@ -15,7 +15,8 @@
     "alarms",
     "userScripts",
     "sidePanel",
-    "contextMenus"
+    "contextMenus",
+    "webNavigation"
   ],
   "optional_permissions": [
     "webRequest"

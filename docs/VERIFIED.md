@@ -511,6 +511,27 @@ Tests: `extension/test/e2e/m8/controls.spec.ts`; release check `scripts/m8/check
 - **Not checked**: Chromium 145 (no binary on the machine; its download was not allowed in this session), Microsoft Edge (not installed), managed settings in a browser (needs a policy, so administrator rights).
 - **Found on the way**: the dashboard picks its tab from the address when it loads; going from `#lists` to `#backup` on an open dashboard changes only the hash (tests open a new page). The "Use the bundled version" checkbox could flip back on a re-render before storage caught up; it now shows the change at once, like the other checkboxes.
 
+## Popup filters (2026-12-27)
+
+For DESIGN.md section 22. **Probe:** `node scripts/m9/popup-probe.mjs` loads a throwaway extension into Playwright's Chromium 159 on Fedora Linux 43, headless, and opens tabs in 19 ways. The tests in `extension/test/e2e/popups/` assert what the design relies on.
+
+| # | Question | Observed |
+|---|----------|----------|
+| 1 | When does `webNavigation.onCreatedNavigationTarget` fire? | For `target=_blank` links (with and without `rel=opener`), Ctrl-click and middle click, and `window.open` (plain, `noopener`, sized window, `about:blank`, empty), also from a cross-site frame, with the right `sourceFrameId`. The address is the first one, before any redirect (`about:blank` for blank opens). |
+| 2 | When does it not fire? | For addresses the user types and for `tabs.create`. |
+| 3 | Is `tabs.Tab.openerTabId` a substitute? | No. It is also set for a tab the user opened and typed into. |
+| 4 | `history.length` in a new tab's document | 1 for the first document, also after a 302 or a script redirect during loading. 2 after a script redirect some time after loading. |
+| 5 | `tabs.remove` in the event's handler | The tab closes and the opener stays. The probe's handler closes at once, without checking anything, and its request never reached the server; with the real check it does (below). |
+| 6 | Reading the last clicked link from the opener with `scripting.executeScript({ injectImmediately: true })` | About 2 ms. |
+| 7 | A popunder (the page opens itself, then sends its own tab to the ad) | The event names the page's own address. The ad loads in the old tab, which no event marks. |
+| 8 | Install warnings of `webNavigation` | "Read your browsing history" on its own. In the full manifest the host permission's warning covers it: still one warning. |
+
+- **Speed** (`node scripts/m9/popup-timing.mjs`, the production build with its 4,212 popup rules in core): from the click to the closed tab 32 ms (median) and 49 ms (longest of 30) with the worker awake, 64 ms and 84 ms (12 runs) with it stopped. Reading the rules once per worker and doing the independent reads together had brought the awake median down from 45 ms.
+- **The request gets out.** With a server on the same computer (no DNS, TLS or distance: the worst case) the request arrived in all 42 of those runs. How often a real, distant server hears of the popup was not measured. The tests therefore assert that the tab closes and how fast (`popups/speed.timing.spec.ts`), not that nothing was sent.
+- **A measurement that measured nothing.** The first version of that script opened a host from the middle of core's popup rules and saw no request in 84 runs. That host is also blocked as a site, so it sends no request with popup filters off either. The script now starts with a control: popup filters off, and the request must be counted.
+- **The lists of 2026-12-22:** core has 4,212 popup rules (64 exceptions, 25 with a regex, 181 that depend on the opener), all rulesets together 6,207. Core's dropped filters went from 4,611 to 1,767; its 20,915 network rules did not change. Every popup regex is valid JavaScript.
+- **uBO Lite** (gorhill/uBlock at commit 62555e27, 2026-12-25, `platform/mv3/extension/js/scripting/prevent-popup.js`, read, not run): a content script at `document_start` compares the page's own address with the lists and calls `self.close()`. It sees the final address only, and its ruleset build leaves out popup filters with `domain=`, `3p` or `1p`.
+
 ## Testing notes for later milestones
 
 - URLs in the e2e suite carry a port (`http://ads.test:PORT/…`), so `||ads.test/path` never matches. Use `requestDomains` (or `||ads.test^`) plus a separate path filter.
@@ -525,3 +546,4 @@ Tests: `extension/test/e2e/m8/controls.spec.ts`; release check `scripts/m8/check
 - A test that checks the worker is not woken must load a page on a host no hiding filter names (`quiet.test`): on `site-a.test` the cosmetic script sends `hz:insertCSS`, which wakes the worker.
 - `^` is not a separator before `.`: `||ads.test^*/hzt/content-net^` matches `/hzt/content-net?t=1`, not `/hzt/content-net.gif`.
 - Timing tests go in `*.timing.spec.ts`; the Playwright project `timing` runs them after the rest, alone.
+- The suite can run faster on a machine with many cores: `npx playwright test --project=e2e --fully-parallel --workers=5` takes 3.5 minutes instead of 8, then `--project=timing --no-deps` alone. With 5 browsers two older tests each failed once in three full runs and passed when repeated: `m7/doctor.spec.ts` "cancelling…" (29 matched rules counted instead of 30 right after a reload; cause not found, 21 repeats passed) and `m4b/tools.spec.ts` "the right-click item…" (the checkbox in My filters shows the old value for a moment when it is switched twice quickly). With 3 browsers the whole suite passed.

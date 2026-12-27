@@ -6,6 +6,7 @@
 
 import { onAlarm, onCommand, onInstalled, onMenuClicked, onMessage, onStartup, onStorageChanged, onTabRemoved } from './handlers.ts';
 import { OBSERVE_FILTER, onObservedCompleted, onObservedError, onObservedRedirect, onPermissionsAdded } from './observer.ts';
+import { onPopupOpened } from './popups.ts';
 
 chrome.runtime.onInstalled.addListener(onInstalled);
 chrome.runtime.onStartup.addListener(onStartup);
@@ -16,6 +17,7 @@ chrome.commands.onCommand.addListener(onCommand);
 chrome.tabs.onRemoved.addListener(onTabRemoved);
 chrome.alarms.onAlarm.addListener(onAlarm);
 chrome.permissions.onAdded.addListener(onPermissionsAdded);
+chrome.webNavigation.onCreatedNavigationTarget.addListener(onPopupOpened);
 
 // Rule 3, the optional-permission gate: the background observer (section 9).
 // chrome.webRequest exists only while the optional permission is granted.

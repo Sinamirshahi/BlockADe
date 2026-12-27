@@ -17,6 +17,9 @@ try {
   /* not a URL */
 }
 
+// In a tab a page opened, this may be a popup: the worker then closes the tab (section 22).
+if (window.top === window && host) void chrome.runtime.sendMessage({ type: 'popup.check', url: blocked }).catch(() => undefined);
+
 document.getElementById('url')!.textContent = blocked;
 void (async () => {
   const title =

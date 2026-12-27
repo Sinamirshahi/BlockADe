@@ -11,7 +11,7 @@ test('install warnings of the manifest and of each permission', async ({ sw }) =
   const manifest = JSON.parse(await readFile(MANIFEST, 'utf8'));
   const variants: Record<string, object> = { 'full manifest': manifest };
   const minimal = { manifest_version: 3, name: 'x', version: '1' };
-  for (const p of ['declarativeNetRequest', 'declarativeNetRequestFeedback', 'scripting', 'activeTab', 'userScripts', 'sidePanel', 'webRequest', 'storage', 'unlimitedStorage', 'alarms']) {
+  for (const p of ['declarativeNetRequest', 'declarativeNetRequestFeedback', 'scripting', 'activeTab', 'userScripts', 'sidePanel', 'webRequest', 'storage', 'unlimitedStorage', 'alarms', 'webNavigation']) {
     variants[`only ${p}`] = { ...minimal, permissions: [p] };
   }
   variants['host <all_urls> only'] = { ...minimal, host_permissions: ['<all_urls>'] };
@@ -21,7 +21,8 @@ test('install warnings of the manifest and of each permission', async ({ sw }) =
     return out;
   }, variants);
   observe('12a', warnings);
-  // The host permission's warning covers everything else in the manifest.
+  // The host permission's warning covers everything else in the manifest, webNavigation's own
+  // ("Read your browsing history") included.
   expect(warnings['full manifest']).toHaveLength(1);
   expect(warnings['host <all_urls> only']).toEqual(warnings['full manifest']);
   for (const p of ['scripting', 'activeTab', 'userScripts', 'sidePanel', 'webRequest', 'storage', 'unlimitedStorage', 'alarms']) {

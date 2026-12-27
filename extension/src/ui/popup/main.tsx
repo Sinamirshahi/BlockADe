@@ -3,6 +3,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { siteKeyForUrl } from '../../shared/hostname.ts';
 import { getSettings, getSites, getStatus, KEYS, setSite, updateSettings, type ReconcilerStatus } from '../../shared/storage.ts';
 import { num, t } from '../i18n.ts';
+import { ClosedPopups } from './closedPopups.tsx';
 import { SiteRules } from './siteRules.tsx';
 import { FirewallMatrix } from './firewall.tsx';
 import { openLogger } from '../openLogger.ts';
@@ -211,6 +212,8 @@ function Popup() {
               </Tip>
             </div>
           </section>
+
+          {tab && <ClosedPopups tabId={tab.id} site={site} apply={apply} busy={applying} />}
 
           <section class="card mode">
             <div class="section-head">

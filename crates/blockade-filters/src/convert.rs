@@ -74,7 +74,7 @@ fn domains_condition(list: &DomainList, what: &str) -> Result<(Option<Vec<String
 }
 
 /// The condition shared by every rule a filter produces (types excluded).
-fn base_condition(f: &NetworkFilter) -> Result<Condition, String> {
+pub(crate) fn base_condition(f: &NetworkFilter) -> Result<Condition, String> {
     let mut c = Condition::default();
     match &f.pattern {
         Pattern::Any => {}

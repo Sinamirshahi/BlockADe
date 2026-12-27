@@ -4,12 +4,13 @@
 
 A Manifest V3 ad and tracker blocker for Chromium-based browsers (Chrome, Edge, Brave). It compiles the filter lists uBlock Origin uses into the browser's own blocking rules and content scripts, so blocking keeps working with the extension's background worker asleep.
 
-**Status: version 0.1.0, every milestone of [docs/ROADMAP.md](docs/ROADMAP.md) built (M0 to M8).** What it does:
+**Status: version 0.1.0, every milestone of [docs/ROADMAP.md](docs/ROADMAP.md) built (M0 to M9).** What it does:
 - **Network blocking** with uBlock filters, EasyList, EasyPrivacy and Peter Lowe's list. Optional: AdGuard URL Tracking, 27 regional lists (the ones for your browser's languages are switched on at install), cookie notices and other annoyances.
 - **YouTube ads.** Video ads and feed ad cards are blocked the way uBlock Origin and uBO Lite do it. Scriptlets remove the ads from the player's data before YouTube reads it, because the ads come from the same servers as the videos, and cosmetic filters hide the ad slots.
 - **Site-specific hiding** of leftover ad boxes (cosmetic filtering), including uBO's procedural filters.
 - **Modes per site:** the popup's slider sets a site to Off, Basic (blocking only), Standard (blocking, hiding and site fixes; the default) or Complete (plus generic hiding rules that apply to every site). The dashboard sets the default for all sites.
 - **Strict blocking:** opening a site that a list blocks as a whole shows a warning page first, with "Open it this time" and "Don't warn me again about this site".
+- **Pop-ups:** a tab that a page opens is closed when a filter list names its address. A link you click yourself stays open, unless it forwards to such an address. The toolbar popup lists what was closed, with "Open it" and "Allow from now on". Popunders (the ad takes over the old tab) are not caught.
 - **Full Blockade:** a text-only mode. Pages load only their text and layout; images, video, scripts, fonts, frames and third-party background requests are blocked on every site except the ones where blocking is off.
 - **Block element:** right-click anything and choose "Block element…", or use the popup's Block element button: the element is selected, you choose how wide the rule should be (with a live count and a preview), and Hide makes it disappear on that site for good. "Just this once" and the popup's Zap button remove elements until the page reloads. Keyboard shortcuts can be assigned at chrome://extensions/shortcuts.
 - **List updates:** the bundled lists update in the browser, on each list's own schedule (every 8 hours for uBlock's quick fixes, every few days for the rest), or at once with "Update now" in the dashboard's Lists tab. An update is applied as changes on top of the lists built into the extension; "Use the bundled version" takes it back. Updated scriptlets (most YouTube fixes) need "Allow User Scripts" switched on for the extension.
@@ -81,7 +82,7 @@ If you were already on YouTube, reload the tab once after installing.
   - **Lists:** list updates (automatic on or off, **Update now**, what each list's update changed, **Use the bundled version**), and enable or disable filter lists. The bars show how much of the browser's rule budget they use.
   - **My filters:** your own filters, with a status for every line.
   - **Firewall:** your firewall rules as text, and import of uBO's "My rules".
-  - **Sites:** the default mode, strict blocking, and the sites where blocking is off.
+  - **Sites:** the default mode, strict blocking, closing pop-ups, and the sites where blocking is off.
   - **Privacy:** the privacy switches.
   - **Profiles:** profiles and their schedules.
   - **Tools:** the logger, the traffic journal, the URL tester and "Try this list".
@@ -103,7 +104,6 @@ Then click **Reload** on the extension's card in each browser. The folders keep 
 ## What MV3 cannot block
 
 Chromium's Manifest V3 has no programmable request blocking. The BlockADe compiles every filter it can express exactly and reports the rest per list; see each list's numbers in the dashboard. What can't be expressed:
-- popup-only filters;
 - filters that depend on the server's IP address or CNAME;
 - `redirect-rule`;
 - regex-based parameter removal;

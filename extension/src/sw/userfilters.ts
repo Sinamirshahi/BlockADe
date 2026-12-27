@@ -8,6 +8,7 @@ import { registryFromData, type RegistryData } from '../shared/scriptletGen.ts';
 import { compileLists, compilerVersion, loadResources, type CompileOptions, type CompileResult, type Resource, type ScriptletFilter } from '../shared/compiler.ts';
 import { idbGet, idbPut } from '../shared/idb.ts';
 import { DYNAMIC } from '../shared/ids.ts';
+import type { PopupRule } from '../shared/popup.ts';
 import { USER_OFFSET } from '../shared/priorities.ts';
 import { runtimeCosmetic, type Part } from '../shared/runtimeCosmetic.ts';
 import { getUserFilters, getUserFiltersStatus, KEYS, type LineInfo, type UserFiltersStatus } from '../shared/storage.ts';
@@ -22,11 +23,12 @@ export interface UserUnit {
   /** Runtime cosmetic data, per key (section 19.3). */
   cs: Record<string, Part>;
   scriptlets: ScriptletFilter[];
+  popup: PopupRule[];
   status: UserFiltersStatus;
 }
 
 const UNIT_KEY = 'user';
-const FORMAT = 1;
+const FORMAT = 2;
 
 export function userCompileOptions(resources: Resource[], rejectedRegex: Record<string, string>): CompileOptions {
   return {
@@ -101,7 +103,7 @@ export async function ensureUserUnit(): Promise<UserUnit> {
   }
   let unit: UserUnit;
   if (!text.trim()) {
-    unit = { hash, dnr: [], map: [], cs: {}, scriptlets: [], status: statusOf(hash, textHash, { dnr: [], lines: [] }) };
+    unit = { hash, dnr: [], map: [], cs: {}, scriptlets: [], popup: [], status: statusOf(hash, textHash, { dnr: [], lines: [] }) };
   } else {
     const resources = await loadResources();
     let result = await compileLists([{ id: 'user', text }], userCompileOptions(resources, {}));
@@ -131,6 +133,7 @@ export async function ensureUserUnit(): Promise<UserUnit> {
       map: result.map,
       cs: runtimeCosmetic(result.content.hide, result.content.cosmeticOff),
       scriptlets: result.content.scriptlets,
+      popup: result.content.popup,
       status: statusOf(hash, textHash, result),
     };
   }

@@ -1495,5 +1495,26 @@
   },
   "tipFirewall": {
     "message": "For advanced users: block or allow kinds of requests (scripts, frames, images) and the hosts this page contacts, for all sites or just this one. Changes are temporary until you save them."
+  },
+  "settingsPopups": {
+    "message": "Close pop-up tabs that a list names as advertising ($$popup filters)"
+  },
+  "popupClosedTitle": {
+    "message": "Pop-ups closed on this page: $1"
+  },
+  "popupClosedOpen": {
+    "message": "Open it"
+  },
+  "popupClosedAllow": {
+    "message": "Allow from now on"
+  },
+  "popupClosedByYou": {
+    "message": "My filters"
+  },
+  "popupClosedBySubscription": {
+    "message": "Subscribed list"
+  },
+  "tipClosedPopups": {
+    "message": "Tabs this page tried to open, closed because a filter names them. Open it loads the page once. Allow from now on adds an exception to My filters. A link you click yourself stays open, unless it forwards to such an address."
   }
 }

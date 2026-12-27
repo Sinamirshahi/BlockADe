@@ -124,8 +124,8 @@ fn party() {
 
 #[test]
 fn unsupported_types_and_options_are_dropped() {
-    assert_eq!(dropped("||x.example^$popup"), "type-unsupported-only");
     assert_eq!(dropped("||x.example^$inline-script"), "type-unsupported-only");
+    assert_eq!(dropped("||x.example^$~popup"), "option-unsupported:~popup");
     assert_eq!(one("||x.example/a$script,popup")["condition"]["resourceTypes"], json!(["script"]));
     for opt in ["strict1p", "strict3p", "genericblock", "cname", "replace=/a/b/", "urltransform=/a/b/", "urlskip=?url", "ipaddress=1.2.3.4", "sitekey=abc"] {
         let name = opt.split('=').next().unwrap();
@@ -365,9 +365,48 @@ fn ids_are_sequential_from_id_base() {
 
 #[test]
 fn every_drop_is_reported_with_its_line() {
-    let u = compile_text("||ok.example^\n||x.example^$popup\n\n@@||y.example^$important");
+    let u = compile_text("||ok.example^\n||x.example^$inline-script\n\n@@||y.example^$important");
     assert_eq!(u.report.dropped.len(), 2);
     assert_eq!((u.report.dropped[0].line, u.report.dropped[0].exception), (2, false));
     assert_eq!((u.report.dropped[1].line, u.report.dropped[1].exception), (4, true));
     assert_eq!(u.report.dropped_exceptions, 1);
+}
+
+/// `$popup` (DESIGN.md section 22): content data for the worker, not a network rule.
+#[test]
+fn popup_filters_become_popup_rules() {
+    let u = compile_text("||pop.example^$popup\n||pop.example^$third-party,popup\n||both.example/x$script,popup\n@@||ok.example^$popup\n||everything.example^$all");
+    assert!(u.report.dropped.is_empty(), "{:?}", u.report.dropped);
+    let got: Vec<(&str, &str, u32)> = u.content.popup.iter().map(|p| (p.text.as_str(), p.src.as_str(), p.rule.priority)).collect();
+    assert_eq!(
+        got,
+        [
+            ("||pop.example^$popup", "t:1", 10),
+            ("||pop.example^$third-party,popup", "t:2", 10),
+            ("||both.example/x$script,popup", "t:3", 10),
+            ("@@||ok.example^$popup", "t:4", 20),
+            ("||everything.example^$all", "t:5", 10),
+        ]
+    );
+    assert_eq!(u.report.popup_out, 5);
+    // Only the two filters that name other types too made network rules.
+    assert!(u.map.iter().all(|m| m.contains("both.example") || m.contains("everything.example")), "{:?}", u.map);
+}
+
+#[test]
+fn popup_filters_and_badfilter_duplicates_and_priorities() {
+    // $badfilter cancels the popup filter it names, not the one for scripts.
+    let u = compile_text("||a.example^$popup\n||a.example^$script\n||a.example^$popup,badfilter");
+    assert!(u.content.popup.is_empty());
+    assert_eq!(u.dnr.len(), 1);
+    // The same rule from two lists is kept once.
+    let u = compile_text("||a.example^$popup\n||a.example^$popup");
+    assert_eq!(u.content.popup.len(), 1);
+    // User filters are one band higher (D11).
+    let u = compile_with("||a.example^$popup\n@@||a.example^$popup", &CompileOptions { priority_offset: 100, merge: false, ..options() });
+    assert_eq!(u.content.popup.iter().map(|p| p.rule.priority).collect::<Vec<_>>(), [110, 120]);
+    // A popup part that cannot be used does not cost the filter's other types.
+    let u = compile_text("||a.example/x$script,popup,method=get");
+    assert_eq!((u.dnr.len(), u.content.popup.len()), (1, 0));
+    assert_eq!(u.report.approximated.get("popup-part-left-out"), Some(&1));
 }

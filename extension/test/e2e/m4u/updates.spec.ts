@@ -9,6 +9,7 @@ import path from 'node:path';
 import { copyExtension, DIST_TEST, expect, getServiceWorker, launchWithExtension, test, waitForReconcile, waitForRulesets, type BrowserContext, type Page, type Worker } from '../support/fixtures.ts';
 import type { TestServer } from '../support/server.ts';
 import { display } from '../m4/support.ts';
+import { closedPopups, expectClosed, expectOpen, openerPage } from '../popups/support.ts';
 
 const FIXTURE = readFileSync(path.resolve(import.meta.dirname, '..', '..', 'fixtures', 'lists', 'test-content.txt'), 'utf8');
 const LIST_URL = 'https://lists.example/test-content.txt';
@@ -97,6 +98,18 @@ test('an update changes exactly what the new list changes: network rules, hiding
   expect(await display(page, 'ad')).toBe('hidden');
   await page.goto(server.html('sub.site-a.test', '/u1-sub', '<!DOCTYPE html><div class="hz-ad" id="ad">a</div>'));
   await expect.poll(() => display(page, 'ad')).toBe('hidden');
+});
+
+test('an update replaces the popup filters too', async ({ context, sw, server, extensionId }) => {
+  const dash = await setup(context, sw, server, extensionId);
+  serve(server, version(['||pop-ad.test^$popup'], ['||pop-new.test^$popup']));
+  expect((await updateNow(dash)).summary.rulesets['test-content']).toEqual({ result: 'changed' });
+  const page = await openerPage(context, server, 'site-a.test', [server.url('pop-new.test', '/hzt/hzpage'), server.url('pop-ad.test', '/hzt/hzpage')]);
+  await page.click('#b0');
+  await expectClosed(sw, page, 'pop-new.test', '||pop-new.test^$popup');
+  await page.click('#b1');
+  await expectOpen(sw, 'pop-ad.test');
+  expect(await closedPopups(sw)).toHaveLength(1);
 });
 
 test('updated scriptlets run with "Allow User Scripts" on; without it the packaged ones stay and the Lists tab says why', async ({ context, sw, server, extensionId }) => {

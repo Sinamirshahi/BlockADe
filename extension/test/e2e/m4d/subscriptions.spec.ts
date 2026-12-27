@@ -4,6 +4,7 @@
 import { expect, test, waitForReconcile, waitForRulesets, type BrowserContext, type Page, type Worker } from '../support/fixtures.ts';
 import type { TestServer } from '../support/server.ts';
 import { applyUserFilters, display, userStatus } from '../m4/support.ts';
+import { expectClosed, openerPage } from '../popups/support.ts';
 
 const SLOT0 = { min: 200_000, max: 249_999 };
 
@@ -40,7 +41,7 @@ async function subscribe(dash: Page, url: string): Promise<void> {
 const updateNow = (dash: Page) => dash.evaluate(() => chrome.runtime.sendMessage({ type: 'lists.update', force: true }));
 
 test('a subscribed list becomes rules in its slot, with its report, and its hiding filters apply', async ({ context, sw, server, extensionId }) => {
-  const url = serve(server, 'sub-a.txt', '! Title: Test list A\n||sub-a1.test^\n||sub-a2.test^$image\n||popup.test^$popup\nsite-a.test##.hz-sub\n');
+  const url = serve(server, 'sub-a.txt', '! Title: Test list A\n||sub-a1.test^\n||sub-a2.test^$image\n||sub-pop.test^$popup\n||under.test^$popunder\nsite-a.test##.hz-sub\n');
   const dash = await dashboard(context, sw, extensionId);
   await subscribe(dash, url);
   await expect.poll(() => subStatus(sw, url), { timeout: 15_000 }).toMatchObject({ state: 'ok', title: 'Test list A' });
@@ -55,6 +56,11 @@ test('a subscribed list becomes rules in its slot, with its report, and its hidi
   await page.goto(server.html('site-a.test', '/sub-a', `<!DOCTYPE html><div class="hz-sub" id="sub">s</div>`));
   await expect.poll(() => display(page, 'sub')).toBe('hidden');
   expect(await page.evaluate((u) => fetch(u, { mode: 'no-cors' }).then(() => 'loaded', () => 'blocked'), server.url('sub-a1.test', '/hzt/hzasset.gif'))).toBe('blocked');
+
+  // Its popup filter is no network rule: the worker closes the tab.
+  const opener = await openerPage(context, server, 'site-b.test', [server.url('sub-pop.test', '/hzt/hzpage')]);
+  await opener.click('#b0');
+  expect(await expectClosed(sw, opener, 'sub-pop.test', '||sub-pop.test^$popup')).toMatchObject({ source: 'sub-0' });
 
   // A failed update keeps the previous version.
   serve(server, 'sub-a.txt', 'gone', 404);
@@ -92,7 +98,8 @@ test('an untrusted list loses redirects, CSP, style rules and trusted scriptlets
   expect((await subStatus(sw, url))!.dropped).toMatchObject({ 'untrusted:scriptlet': 1, 'untrusted:csp': 1, 'untrusted:redirect': 1, 'untrusted:action': 1 });
   await dash.locator(`[data-sub="${url}"] [data-testid="sub-trusted"]`).check();
   await expect.poll(async () => Object.keys((await subStatus(sw, url))?.dropped ?? {}).filter((k) => k.startsWith('untrusted'))).toEqual([]);
-  expect((await subRules(sw)).some((r) => r.action.type === 'redirect')).toBe(true);
+  // The status is written before the rules are applied.
+  await expect.poll(async () => (await subRules(sw)).some((r) => r.action.type === 'redirect')).toBe(true);
 });
 
 test('runtime scriptlets wait for "Allow User Scripts"; then the user\'s own, a subscription\'s and the user\'s exceptions apply', async ({ context, sw, server, extensionId }) => {

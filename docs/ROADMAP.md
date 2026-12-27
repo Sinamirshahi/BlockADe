@@ -20,6 +20,7 @@ A milestone is done when: its acceptance criteria pass, `cargo test` and the Typ
 | M6 | Logger and analysis engine | Explainable blocking (F2), dry run (F5) |
 | M7 | Breakage Doctor | F3 |
 | M8 | Profiles, schedules, privacy switches, config as text, packaging | F6, F7, release candidate |
+| M9 | Popup filters | Tabs that a `$popup` filter names are closed |
 
 ## Build order
 
@@ -34,12 +35,14 @@ Changed on 2026-12-11 at the owner's request: the user's own filters and the rig
 6. **M4c** Reveal. After M3, so it covers generic filters too.
 7. **M4d** Subscribed lists. Reuses M4u's fetcher and `userScripts` path.
 8. **M5**, **M6**, **M7**, **M8**.
+9. **M9** Popup filters (2026-12-27): the largest group of filters the compiler dropped.
 
 Why this order: against uBlock Origin Lite, AdGuard and Brave (DESIGN.md section 1, "Compared with other blockers"), the gaps a user meets first are making their own rules, lists that go stale, cookie notices and non-English ads. Steps 0 to 5 close them. The features nobody else has (firewall, logger, Doctor) follow.
 
 Candidates, not designed and not scheduled:
 
-- **Popup filters (`$popup`).** uBlock Origin Lite has had them since March 2026. Read how it does it (`platform/mv3/extension/js/` in gorhill/uBlock) and check whether it fits decision D2 (no per-request work in the worker) before designing anything.
+- **Dropped filters that could be converted.** What core still drops (1,767 with the lists of 2026-12-22), by reason: `redirect-rule` 467, `urlskip` 243, entity domains (`example.*`) 193, `$removeparam` with a pattern 64. The rest is out of reach in MV3 (`html-filter`, `ipaddress`, `cname`, `replace`) or small.
+- **Popunders (`$popunder`)**, and popup filters in the logger and the Doctor (DESIGN.md 22.5).
 - **Picking inside a frame.** The first version works in the top frame (DESIGN.md 19.11).
 - **Picker rules by text** (`:has-text()`), for "Sponsored" cards whose markup is identical to real ones.
 
@@ -359,3 +362,19 @@ Acceptance:
 - Each privacy switch has an e2e test (parameter stripped, `Sec-GPC` header present and `navigator.globalPrivacyControl` true, `ping` blocked).
 - Importing a uBO backup brings in "My filters" and "My rules".
 - The release zip loads in current stable Chrome, Edge and Brave and passes a smoke run of the e2e suite on Chromium 145.
+
+## M9. Popup filters
+
+**Status: done, 2026-12-27.** Tests: `extension/test/e2e/popups/` (9, and one timing test), one more in `m4u/updates.spec.ts`, one case in `m4d/subscriptions.spec.ts`, `extension/test/unit/popup.test.ts`, and unit tests in `crates/blockade-filters/src/popup.rs`. Core's dropped filters went from 4,611 to 1,767 with the same lists; it has 4,212 popup rules. A listed tab closes about 32 ms after the click (median), but its request still goes out (VERIFIED.md, "Popup filters").
+
+Scope: DESIGN.md section 22: popup rules in the compiler, the reconciler's record of the rules in force, `sw/popups.ts`, the recorded link in `cosmetic.js`, the popup's list of closed tabs, the switch in the Sites tab, the `webNavigation` permission.
+
+Acceptance:
+
+- A page that opens a listed address loses that tab and stays open itself; an exception, and an address no filter names, open. The same with the worker asleep.
+- `domain=` and `3p` look at the document that opened the tab, a frame's own host included.
+- A tab forwarded to a listed address (302, script redirect while loading, `about:blank` sent on later, strict blocking's warning page) is closed there.
+- Not closed: the link the user clicked (mouse and keyboard; a script that uses the click for another address does not count), typed addresses, tabs of other programs, trusted sites, paused tabs, and everything with the setting off.
+- Popup filters work from every source: bundled, updated, subscribed, the user's own; the user's exceptions beat a list's block.
+- The toolbar popup lists what was closed, opens it on request, and "Allow from now on" writes the exception.
+- The install warnings stay as they are: one.

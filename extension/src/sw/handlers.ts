@@ -3,6 +3,7 @@
 import { getSettings, KEYS, migrate, RECONCILE_KEYS, removeTmpKeys, updateSettings } from '../shared/storage.ts';
 import { observerSettingsChanged } from './observer.ts';
 import { isPaused, PAUSED_KEY } from './pause.ts';
+import { checkOpenedTab, forgetPopups } from './popups.ts';
 import { activateProfile, getProfiles, getSchedules, SCHEDULE_ALARM, SCHEDULES_KEY, scheduledProfile } from '../shared/profiles.ts';
 import { DOCTOR_PREFIX, doctorKey } from '../shared/doctor.ts';
 import { ensureRuntimeCosmetic, FIREWALL_ALARM, reconcile } from './reconciler.ts';
@@ -72,6 +73,10 @@ const extensionBase = (): string => chrome.runtime.getURL('/');
  *   into the sender's frame, replacing the one it sent before. Stateless.
  * - `hz:cs` (cosmetic content script): runtime cosmetic data was not ready;
  *   make sure it is filled and answer with the records asked for.
+ * - `hz:popup` (cosmetic content script): the first document of a new tab,
+ *   checked against the popup filters (section 22). It can only close its own
+ *   tab, and the address is the browser's, not the message's.
+ * - `popup.check` (the strict-blocking page): the same, for the address it stands for.
  */
 export function onMessage(msg: unknown, sender: chrome.runtime.MessageSender, sendResponse: (r: unknown) => void): boolean {
   const m = msg as { type?: string; css?: unknown; previous?: unknown; keys?: unknown } | null;
@@ -134,6 +139,15 @@ export function onMessage(msg: unknown, sender: chrome.runtime.MessageSender, se
       (e: unknown) => sendResponse({ ok: false, reason: String((e as Error)?.message ?? e) }),
     );
     return true;
+  }
+  if (m?.type === 'hz:popup') {
+    if (sender.tab?.id !== undefined && sender.frameId === 0 && sender.url) void checkOpenedTab(sender.tab.id, sender.url).catch(() => undefined);
+    return false;
+  }
+  if (m?.type === 'popup.check') {
+    const url = (msg as { url?: unknown }).url;
+    if (trusted && sender.tab?.id !== undefined && typeof url === 'string') void checkOpenedTab(sender.tab.id, url).catch(() => undefined);
+    return false;
   }
   if (m?.type === 'hz:cs') {
     void (async () => {
@@ -200,6 +214,7 @@ export function onCommand(command: string, tab?: chrome.tabs.Tab): void {
 /** A closed tab's session and its "Proceed" exceptions go with it. */
 export function onTabRemoved(tabId: number): void {
   void endSession(tabId);
+  void forgetPopups(tabId).catch(() => undefined);
   // A Doctor run on the tab ends with it; the reconciler then lifts its probes.
   void chrome.storage.local.remove(doctorKey(tabId));
   void (async () => {

@@ -32,6 +32,7 @@ plain-hostname.example
   -> {"action":{"type":"block"},"condition":{"requestDomains":["example.org"],"resourceTypes":["main_frame"]},"priority":10}
 ||example.org^$all
   -> {"action":{"type":"block"},"condition":{"requestDomains":["example.org"],"resourceTypes":["main_frame","sub_frame","stylesheet","script","image","font","object","xmlhttprequest","ping","csp_report","media","websocket","webtransport","webbundle","other"]},"priority":10}
+  -> POPUP {"priority":10,"to":["example.org"]}
 /adbanner.
   -> {"action":{"type":"block"},"condition":{"urlFilter":"/adbanner."},"priority":10}
 -ad-300x250.
@@ -119,11 +120,20 @@ _advertisement.
 ||example.com/a$doc
   -> {"action":{"type":"block"},"condition":{"resourceTypes":["main_frame"],"urlFilter":"||example.com/a"},"priority":10}
 ||example.com/a$popup
-  -> DROP type-unsupported-only
+  -> POPUP {"priority":10,"urlFilter":"||example.com/a"}
 ||example.com/a$popup,third-party
-  -> DROP type-unsupported-only
+  -> POPUP {"priority":10,"urlFilter":"||example.com/a","thirdParty":true}
 ||example.com/a$script,popup
   -> {"action":{"type":"block"},"condition":{"resourceTypes":["script"],"urlFilter":"||example.com/a"},"priority":10}
+  -> POPUP {"priority":10,"urlFilter":"||example.com/a"}
+@@||example.com^$popup,domain=a.example|~b.a.example
+  -> POPUP {"priority":20,"allow":true,"to":["example.com"],"from":["a.example"],"notFrom":["b.a.example"]}
+||example.com^$popup,important,3p
+  -> POPUP {"priority":30,"to":["example.com"],"thirdParty":true}
+/^https:\/\/[a-z]{8}\.com\/(?=x)/$popup,match-case
+  -> POPUP {"priority":10,"regex":"^https:\\/\\/[a-z]{8}\\.com\\/(?=x)","matchCase":true}
+$popup,3p
+  -> DROP pattern-too-broad
 ||example.com/a$inline-script
   -> DROP type-unsupported-only
 ||example.com/a$webrtc

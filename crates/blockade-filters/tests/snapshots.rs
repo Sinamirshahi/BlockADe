@@ -71,6 +71,10 @@ const FILTERS: &[&str] = &[
     "||example.com/a$popup",
     "||example.com/a$popup,third-party",
     "||example.com/a$script,popup",
+    "@@||example.com^$popup,domain=a.example|~b.a.example",
+    "||example.com^$popup,important,3p",
+    "/^https:\\/\\/[a-z]{8}\\.com\\/(?=x)/$popup,match-case",
+    "$popup,3p",
     "||example.com/a$inline-script",
     "||example.com/a$webrtc",
     // Domains
@@ -243,6 +247,9 @@ fn filter_snapshots() {
         for c in &u.content.cosmetic_off {
             out.push_str(&format!("  -> COSMETIC-OFF {}\n", strip_src(serde_json::to_value(c).unwrap())));
         }
+        for p in &u.content.popup {
+            out.push_str(&format!("  -> POPUP {}\n", serde_json::to_string(&p.rule).unwrap()));
+        }
         for d in &u.report.dropped {
             out.push_str(&format!("  -> DROP {}\n", d.reason));
         }
@@ -252,7 +259,7 @@ fn filter_snapshots() {
         for (k, n) in &u.report.approximated {
             out.push_str(&format!("  -> APPROXIMATED {k} ({n})\n"));
         }
-        let has_content = !u.content.hide.is_empty() || !u.content.scriptlets.is_empty() || !u.content.cosmetic_off.is_empty();
+        let has_content = !u.content.hide.is_empty() || !u.content.scriptlets.is_empty() || !u.content.cosmetic_off.is_empty() || !u.content.popup.is_empty();
         if u.dnr.is_empty() && u.report.dropped.is_empty() && u.report.pending.is_empty() && !has_content {
             out.push_str("  -> (nothing)\n");
         }

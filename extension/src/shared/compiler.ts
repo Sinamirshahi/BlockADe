@@ -4,6 +4,7 @@
 
 import init, { compile, validateFilter } from '../../generated/wasm/blockade_wasm.js';
 import type { CosmeticOff, HideFilter } from './runtimeCosmetic.ts';
+import type { PopupRule } from './popup.ts';
 import type { LineInfo } from './storage.ts';
 
 export interface Resource {
@@ -49,6 +50,7 @@ export interface CompileResult {
     hide: (HideFilter & { src: string })[];
     scriptlets: ScriptletFilter[];
     cosmeticOff: (CosmeticOff & { src: string })[];
+    popup: PopupRule[];
   };
   report: {
     lines: number;
@@ -73,6 +75,7 @@ export interface Validation {
     hide: HideFilter[];
     scriptlets: ScriptletFilter[];
     cosmeticOff: CosmeticOff[];
+    popup: PopupRule[];
   };
 }
 

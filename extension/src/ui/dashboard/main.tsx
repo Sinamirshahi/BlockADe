@@ -219,14 +219,24 @@ function SitesTab({ version }: { version: number }) {
         </select>
       </label>
       <p class="muted">{t(`modeHelp_${defaultMode(settings)}`)}</p>
-      <label class="setting">
-        <input type="checkbox" data-testid="strict-blocking" checked={settings.strictBlocking !== false} onChange={(e) => {
-            const v = (e.target as HTMLInputElement).checked;
-            setSettingsState({ ...settings, strictBlocking: v });
-            void updateSettings({ strictBlocking: v });
-          }} />
-        <span>{t('settingsStrict')}</span>
-      </label>
+      <div class="settings-rows">
+        <label class="setting">
+          <input type="checkbox" data-testid="strict-blocking" checked={settings.strictBlocking !== false} onChange={(e) => {
+              const v = (e.target as HTMLInputElement).checked;
+              setSettingsState({ ...settings, strictBlocking: v });
+              void updateSettings({ strictBlocking: v });
+            }} />
+          <span>{t('settingsStrict')}</span>
+        </label>
+        <label class="setting">
+          <input type="checkbox" data-testid="popups" checked={settings.popups !== false} onChange={(e) => {
+              const v = (e.target as HTMLInputElement).checked;
+              setSettingsState({ ...settings, popups: v });
+              void updateSettings({ popups: v });
+            }} />
+          <span>{t('settingsPopups')}</span>
+        </label>
+      </div>
       {(settings.strictExempt ?? []).length > 0 && (
         <div data-testid="strict-exempt-list">
           <p class="muted">{t('settingsExempt')}</p>

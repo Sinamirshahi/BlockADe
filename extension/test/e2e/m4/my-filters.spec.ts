@@ -134,7 +134,7 @@ test('Chrome-refused regexes, over-budget lines and scriptlets are reported, and
   await waitForReconcile(sw);
   const refusedRegex = String.raw`/^https:\/\/[a-z]{16,}\.s3\.[-a-z]+1\.amazonaws\.com\/[a-z]{66,}(?:\/[a-z]{45})?\.html/`;
   const many = Array.from({ length: 5_001 }, (_, i) => `||h${i}.example^`).join('\n');
-  await applyUserFilters(sw, `${refusedRegex}\nsite-a.test##+js(set-constant, hzUser, 1)\n||popup.example^$popup\n${many}\n`);
+  await applyUserFilters(sw, `${refusedRegex}\nsite-a.test##+js(set-constant, hzUser, 1)\n||cname.example^$cname\n${many}\n`);
   const s = await userStatus(sw);
   const byLine = new Map(s.problems.map((p) => [p.n, p]));
   expect(byLine.get(1)).toMatchObject({ state: 'dropped' });
@@ -214,7 +214,7 @@ test('My filters: per-line status, Apply, Revert and Import', async ({ context, 
   const dash = await context.newPage();
   await dash.goto(`chrome-extension://${extensionId}/ui/dashboard/index.html#filters`);
   const editor = dash.getByTestId('filters-editor');
-  await editor.fill('||good.example^\n||bad.example^$popup\n!~ site-a.test##.old\n');
+  await editor.fill('||good.example^\n||bad.example^$cname\n!~ site-a.test##.old\n');
   await expect(dash.locator('.gutter [data-line="1"]')).toHaveAttribute('data-state', 'ok');
   await expect(dash.locator('.gutter [data-line="2"]')).toHaveAttribute('data-state', 'dropped');
   await expect(dash.locator('.gutter [data-line="3"]')).toHaveAttribute('data-state', 'off');
@@ -226,10 +226,10 @@ test('My filters: per-line status, Apply, Revert and Import', async ({ context, 
 
   await editor.fill('||other.example^\n');
   await dash.getByTestId('filters-revert').click();
-  await expect(editor).toHaveValue('||good.example^\n||bad.example^$popup\n!~ site-a.test##.old\n');
+  await expect(editor).toHaveValue('||good.example^\n||bad.example^$cname\n!~ site-a.test##.old\n');
 
   await dash.getByTestId('filters-import-file').setInputFiles({ name: 'my-filters.txt', mimeType: 'text/plain', buffer: Buffer.from('! uBO My filters\r\nexample.org##.imported\r\n') });
-  await expect(editor).toHaveValue('||good.example^\n||bad.example^$popup\n!~ site-a.test##.old\n! uBO My filters\nexample.org##.imported\n');
+  await expect(editor).toHaveValue('||good.example^\n||bad.example^$cname\n!~ site-a.test##.old\n! uBO My filters\nexample.org##.imported\n');
   await dash.getByTestId('filters-apply').click();
   await expect(dash.getByTestId('filters-message')).toHaveText(/Applied/);
   expect((await userStatus(sw)).scopes['example.org']).toEqual([5]);

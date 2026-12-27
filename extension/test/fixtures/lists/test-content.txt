@@ -53,3 +53,10 @@ site-b.test#@#.hz-generic
 ||strict-site.test^
 ||strict-ok.test^
 @@||strict-ok.test^$document
+! Section 22: popup filters
+||pop-ad.test^$popup
+@@||ok.pop-ad.test^$popup
+||pop-from.test^$popup,domain=site-a.test
+||pop-3p.test^$popup,3p
+||pop-strict.test^$popup
+||pop-strict.test^

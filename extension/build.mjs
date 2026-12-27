@@ -195,6 +195,12 @@ for (const r of ruleResources) {
   await writeFile(path.join(outdir, 'rulesets', 'strict', `${r.id}.json`), JSON.stringify(strictHosts(rules)));
 }
 
+// Popup filters (section 22): per ruleset, the rules the worker checks opened tabs against.
+await mkdir(path.join(outdir, 'rulesets', 'popup'), { recursive: true });
+for (const { id, content } of contentSources) {
+  if (content.popup?.length) await writeFile(path.join(outdir, 'rulesets', 'popup', `${id}.json`), JSON.stringify(content.popup));
+}
+
 // For list updates (section 21): the scriptlet registry as data, so the worker
 // can build user scripts from an updated list, and every ruleset's cosmetic
 // and scriptlet filters with their sources, the baseline an update is
@@ -203,7 +209,7 @@ await mkdir(path.join(outdir, 'scriptlets'), { recursive: true });
 await writeFile(path.join(outdir, 'scriptlets', 'registry.json'), JSON.stringify(registryToData(registry, registry.aliases)));
 await mkdir(path.join(outdir, 'content', 'source'), { recursive: true });
 let sourceBytes = 0;
-for (const { id, content } of contentSources) {
+for (const { id, content: { popup: _popup, ...content } } of contentSources) {
   const gz = gzipSync(JSON.stringify(content), { level: 9 });
   sourceBytes += gz.length;
   await writeFile(path.join(outdir, 'content', 'source', `${id}.json.gz`), gz);

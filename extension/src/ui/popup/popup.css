@@ -358,6 +358,38 @@ button.disclosure[aria-expanded='true']::after {
   opacity: 0.6;
 }
 
+/* Pop-up tabs closed on this page (DESIGN.md section 22) */
+.closed-popups ul {
+  list-style: none;
+  max-height: 150px;
+  margin: 4px 0 0;
+  padding: 0;
+  overflow-y: auto;
+}
+
+.closed-popups li {
+  display: grid;
+  gap: 2px;
+  padding: 6px 0;
+  font-size: 12px;
+}
+
+.closed-popups li + li {
+  border-top: 1px solid var(--line);
+}
+
+.closed-popups strong,
+.closed-popups li > .small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.closed-popups .row-actions {
+  display: flex;
+  gap: 12px;
+}
+
 /* Firewall matrix (DESIGN.md sections 7 and 14) */
 .firewall {
   padding-bottom: 8px;

@@ -12,6 +12,7 @@ import { DOCTOR_PREFIX, doctorCosmetic, doctorSessionRules, doctorSites, type Do
 import { getManaged, managedSettings, managedSites } from '../shared/managed.ts';
 import { getSchedules, nextBoundary, SCHEDULE_ALARM, type Schedules } from '../shared/profiles.ts';
 import { PAUSED_KEY, pausedRules } from './pause.ts';
+import { applyPopupRules } from './popups.ts';
 import { privacyRules } from './privacy.ts';
 import { loadContentIndex } from '../shared/content.ts';
 import { DYNAMIC, inRange, SESSION, SYSTEM_RULES, type Range } from '../shared/ids.ts';
@@ -119,6 +120,7 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
   let userUnit: UserUnit | undefined;
   let bundledHash: string | null = null;
   let firewallHash: string | null = null;
+  let popupHash: string | null = null;
   let scriptsHash: string | null = null;
   const replaceOwner = ownerReplacer();
 
@@ -203,6 +205,9 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
       subs.flatMap((u) => u.dnr),
     );
 
+    // Popup filters (section 22): the rules the worker checks opened tabs against.
+    popupHash = await applyPopupRules(settings.popups !== false, enabledNow, bundled, userUnit, subs);
+
     // Strict blocking of documents (section 8).
     await replaceOwner(
       SYSTEM_RULES.STRICT,
@@ -252,6 +257,7 @@ async function runOnce(reason: string): Promise<ReconcilerStatus> {
       user: userUnit?.hash ?? null,
       bundled: bundledHash,
       scripts: scriptsHash,
+      popups: popupHash,
     }),
     build: await buildText(),
   };

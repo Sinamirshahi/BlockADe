@@ -12,6 +12,7 @@ import { idbGet, idbPut } from '../../shared/idb.ts';
 import { subscriptionSlot } from '../../shared/ids.ts';
 import { cosmeticDelta, type Delta } from '../../shared/listDelta.ts';
 import { joinParts, resolveIncludes } from '../../shared/listText.ts';
+import type { PopupRule } from '../../shared/popup.ts';
 import { entryOf } from '../../shared/runtimeCosmetic.ts';
 import { getSubscriptions, getSubscriptionsState, getSubscriptionsStatus, KEYS, type Subscription, type SubscriptionStatus } from '../../shared/storage.ts';
 import { strictHosts } from '../../shared/strict.ts';
@@ -32,12 +33,13 @@ export interface SubscriptionUnit {
   cs: Record<string, Delta>;
   scriptlets: ScriptletFilter[];
   strict: string[];
+  popup: PopupRule[];
   title?: string;
   counts: NonNullable<SubscriptionStatus['counts']>;
   dropped: Record<string, number>;
 }
 
-const FORMAT = 2;
+const FORMAT = 3;
 
 /** The `d` records of a list compiled on its own: its specific filters per host, its generic ones under "*". */
 export function subscriptionCosmetic(content: { hide: Parameters<typeof cosmeticDelta>[1]['hide']; cosmeticOff?: { kind: string; hosts: string[] }[] }): Record<string, Delta> {
@@ -87,6 +89,7 @@ async function compileOne(sub: Subscription, texts: Record<string, string>, left
     cs: subscriptionCosmetic(result.content),
     scriptlets: result.content.scriptlets,
     strict: strictHosts(result.dnr),
+    popup: result.content.popup,
     ...(title ? { title } : {}),
     counts: {
       lines: result.report.lines,

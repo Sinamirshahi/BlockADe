@@ -10,6 +10,7 @@ import { idbGet, idbPut } from '../../shared/idb.ts';
 import { bundledUpdateRange } from '../../shared/ids.ts';
 import { cosmeticDelta, networkDelta, ruleKey, scriptletsChanged, type CosmeticSource, type Delta, type ScriptletLike } from '../../shared/listDelta.ts';
 import { joinParts, resolveIncludes } from '../../shared/listText.ts';
+import type { PopupRule } from '../../shared/popup.ts';
 import { getFetchMeta, getListsState, getListsStatus, KEYS, type RulesetUpdateStatus } from '../../shared/storage.ts';
 import { strictHosts } from '../../shared/strict.ts';
 import { sha256Hex } from '../../shared/userFilters.ts';
@@ -33,10 +34,12 @@ export interface BundledUnit {
   scriptlets?: ScriptletFilter[];
   /** Hosts for strict blocking, from the updated rules (section 8). */
   strict: string[];
+  /** The updated popup rules, all of them (section 22). */
+  popup: PopupRule[];
   counts: NonNullable<RulesetUpdateStatus['counts']>;
 }
 
-const FORMAT = 3;
+const FORMAT = 4;
 
 async function packagedJson<T>(path: string, gzip = false): Promise<T> {
   const res = await fetch(chrome.runtime.getURL(path));
@@ -97,6 +100,7 @@ async function compileUpdate(rs: CatalogRuleset, texts: Record<string, string>, 
       cs,
       ...(changedScriptlets ? { scriptlets: result.content.scriptlets } : {}),
       strict: strictHosts(result.dnr),
+      popup: result.content.popup,
       counts: {
         added: net.add.length,
         disabled: net.disable.length,

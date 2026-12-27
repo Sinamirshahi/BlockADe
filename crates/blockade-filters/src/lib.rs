@@ -16,6 +16,7 @@ pub mod cosmetic;
 pub mod lines;
 pub mod merge;
 pub mod network;
+pub mod popup;
 pub mod preprocess;
 pub mod resources;
 
@@ -119,6 +120,8 @@ pub struct Report {
     pub cosmetic_out: usize,
     /// Scriptlet filters compiled into content data.
     pub scriptlet_out: usize,
+    /// Popup rules compiled into content data (`$popup`, DESIGN.md section 22).
+    pub popup_out: usize,
     /// Rules saved by merging.
     pub merged: usize,
     /// Filters not compiled yet (cosmetic, scriptlet, cosmetic-exception options): kind -> count.
@@ -156,7 +159,19 @@ pub struct CosmeticOff {
     pub src: String,
 }
 
-/// What the extension build turns into content scripts.
+/// A popup rule with the filter it came from: the extension names it when it closes a tab.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SourcedPopup {
+    #[serde(flatten)]
+    pub rule: popup::PopupRule,
+    pub text: String,
+    /// "list:line".
+    pub src: String,
+}
+
+/// What declarativeNetRequest cannot do: the build turns it into content
+/// scripts, and the popup rules into data for the worker.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Content {
@@ -164,6 +179,7 @@ pub struct Content {
     pub hide: Vec<SourcedHide>,
     pub scriptlets: Vec<SourcedScriptlet>,
     pub cosmetic_off: Vec<CosmeticOff>,
+    pub popup: Vec<SourcedPopup>,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]
@@ -412,10 +428,31 @@ pub fn compile(lists: &[ListSource], opts: &CompileOptions) -> CompileUnit {
 
     // Convert.
     let mut regex_count = 0usize;
+    let mut seen_popup: HashSet<popup::PopupRule> = HashSet::new();
     for (i, p) in kept.into_iter().enumerate() {
         if cancelled.contains(&i) {
             push_drop(&mut dropped, &p.source, "cancelled-by-exception".into(), false);
             continue;
+        }
+        // The popup part of a filter is a rule of its own, next to whatever
+        // the filter's other types become below.
+        if p.filter.popup {
+            let only_popup = p.filter.only_unsupported_types;
+            match popup::convert_popup(&p.filter, &copts) {
+                Ok(Some(rule)) => {
+                    if seen_popup.insert(rule.clone()) {
+                        report.popup_out += 1;
+                        content.popup.push(SourcedPopup { rule, text: p.source.text.clone(), src: format!("{}:{}", p.source.list, p.source.line) });
+                    }
+                }
+                Ok(None) => {}
+                Err(reason) if only_popup => push_drop(&mut dropped, &p.source, reason, p.filter.exception),
+                // The rest of the filter is still used; the report says that its popup part is not.
+                Err(_) => *report.approximated.entry("popup-part-left-out".into()).or_default() += 1,
+            }
+            if only_popup {
+                continue;
+            }
         }
         match convert::convert(&p.filter, &copts) {
             Ok(ds) => {

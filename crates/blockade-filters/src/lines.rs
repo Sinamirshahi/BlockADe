@@ -134,13 +134,13 @@ mod tests {
                 (5, "cosmetic", "ok", vec![]),
                 (6, "scriptlet", "pending", vec!["example.com".to_string()]),
                 (7, "cosmetic", "off", vec!["site-a.example".to_string()]),
-                (8, "network", "dropped", vec![]),
+                (8, "network", "ok", vec![]),
                 (9, "html", "dropped", vec![]),
                 (12, "network", "dropped", vec![]),
             ]
         );
         assert_eq!(got[4].reason.as_deref(), Some("needs-user-scripts"));
-        assert_eq!(got[6].reason.as_deref(), Some("type-unsupported-only"));
+        assert_eq!(got[6].reason, None);
         assert_eq!(got[8].reason.as_deref(), Some("preprocessor-inactive"));
     }
 

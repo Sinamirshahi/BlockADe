@@ -67,6 +67,8 @@ pub struct NetworkFilter {
     pub not_types: Vec<ResourceType>,
     /// The filter named only types declarativeNetRequest lacks (popup, inline-script).
     pub only_unsupported_types: bool,
+    /// The filter names the `popup` type, also through `all` (`popup`, DESIGN.md section 22).
+    pub popup: bool,
     pub party: Option<Party>,
     pub domains: DomainList,
     pub to: DomainList,
@@ -100,6 +102,7 @@ pub fn parse(line: &str) -> Result<NetworkFilter, String> {
         types: Vec::new(),
         not_types: Vec::new(),
         only_unsupported_types: false,
+        popup: false,
         party: None,
         domains: DomainList::default(),
         to: DomainList::default(),
@@ -146,7 +149,7 @@ pub fn parse(line: &str) -> Result<NetworkFilter, String> {
 /// (`3p` / `third-party`) and option order do not matter.
 fn canonical_of(f: &NetworkFilter) -> String {
     format!(
-        "{}|{:?}|{}|{}|{:?}|{:?}|{}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
+        "{}|{:?}|{}|{}|{:?}|{:?}|{}|{}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}|{:?}",
         f.exception,
         f.pattern,
         f.match_case,
@@ -154,6 +157,7 @@ fn canonical_of(f: &NetworkFilter) -> String {
         f.types,
         f.not_types,
         f.only_unsupported_types,
+        f.popup,
         f.party,
         f.domains,
         f.to,
@@ -267,6 +271,7 @@ fn parse_option(raw: &str, f: &mut NetworkFilter, unsupported_types: &mut usize)
         "all" => {
             no_neg()?;
             no_value(value)?;
+            f.popup = true;
             push_sorted(&mut f.types, ResourceType::MainFrame);
             for t in ResourceType::NETWORK {
                 push_sorted(&mut f.types, t);
@@ -277,6 +282,7 @@ fn parse_option(raw: &str, f: &mut NetworkFilter, unsupported_types: &mut usize)
             if neg {
                 return Err(format!("option-unsupported:~{name}"));
             }
+            f.popup |= name == "popup";
             *unsupported_types += 1;
         }
         "third-party" | "3p" => {

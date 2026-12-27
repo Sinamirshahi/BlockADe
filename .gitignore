@@ -11,3 +11,5 @@ playwright-report/
 *.log
 .DS_Store
 Thumbs.db
+# A zip of the personal builds: holds lists that may not be passed on.
+/release.zip
