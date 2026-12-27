@@ -1,11 +1,11 @@
 node_modules/
-dist/
-dist-test/
+/dist/
+/dist-test/
 target/
 extension/generated/
-lists/cache/
-rulesets/
-release/
+/lists/cache/
+/rulesets/
+/release/
 test-results/
 playwright-report/
 *.log
