@@ -1,16 +1,16 @@
 // M2: a fresh install blocks with the bundled lists.
-import { test, expect, setDynamicRules, waitForReconcile, waitForRulesets } from '../support/fixtures.ts';
+import { DIST_TEST, test, expect, setDynamicRules, waitForReconcile, waitForRulesets } from '../support/fixtures.ts';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
-const INDEX = path.resolve(import.meta.dirname, '..', '..', '..', '..', 'rulesets', 'index.json');
+const INDEX = path.join(DIST_TEST, 'rulesets', 'index.json');
 
 test('default rulesets are enabled on install, and nothing else', async ({ sw }) => {
   const index = JSON.parse(await readFile(INDEX, 'utf8')) as { rulesets: { id: string; defaultEnabled: boolean }[] };
   const defaults = index.rulesets.filter((r) => r.defaultEnabled).map((r) => r.id);
-  expect(defaults).toContain('core');
+  expect(defaults).toEqual(expect.arrayContaining(['core', 'test-smoke', 'test-content']));
   const enabled = await waitForRulesets(sw);
-  expect(enabled.sort()).toEqual([...defaults, 'test-smoke', 'test-content'].sort());
+  expect(enabled.sort()).toEqual(defaults.sort());
   const status = await waitForReconcile(sw);
   expect(status.ok).toBe(true);
 });

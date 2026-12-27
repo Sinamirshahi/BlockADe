@@ -2,10 +2,10 @@
 // extension page under the CSP of DESIGN.md section 15.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { test, expect, launchAdHoc, openExtensionPage } from '../support/fixtures.ts';
+import { DIST_TEST, test, expect, launchAdHoc, openExtensionPage } from '../support/fixtures.ts';
 import { observe } from '../support/pages.ts';
 
-const WASM_DIR = path.resolve(import.meta.dirname, '..', '..', '..', 'generated', 'wasm');
+const WASM_DIR = path.join(DIST_TEST, 'wasm');
 type Probe = { __hzProbe: { loadWasm(): Promise<number>; analyze(f: string, u: string, s: string, t: string): unknown } };
 
 test('WASM runs in the service worker', async ({ sw }) => {
